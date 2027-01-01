@@ -10,9 +10,11 @@ mod instances;
 mod library;
 mod looks;
 mod media;
+mod fix;
 mod modrinth;
 mod modrinth_app;
 mod nbt;
+mod needs;
 mod net;
 mod paths;
 mod props;
@@ -141,7 +143,7 @@ fn inst_duplicate(id: String, name: String, mc: String, loader: String) -> u64 {
 #[tauri::command]
 fn inst_export(id: String, to: PathBuf, take: Vec<String>) -> u64 { task::start("export", "Modpack", None, move |t| async move { instances::export(&t, &id, &to, &take).await?; Ok(json!(to)) }) }
 #[tauri::command]
-async fn inst_play(id: String, world: Option<String>, server: Option<String>) -> R<u64> { work(move || Ok(start_game(id, world, server))).await }
+async fn inst_play(id: String, world: Option<String>, server: Option<String>, anyway: Option<bool>) -> R<u64> { work(move || Ok(start_game(id, world, server, anyway.unwrap_or(false)))).await }
 #[tauri::command]
 async fn inst_kill(id: String) -> R<()> { work(move || instances::kill(&id)).await }
 #[tauri::command]
@@ -149,15 +151,15 @@ async fn inst_state(id: String) -> R { work(move || Ok(json!({"state": instances
 #[tauri::command]
 async fn modrinth_show() -> R<()> { work(modrinth_app::show).await }
 
-fn start_game(id: String, world: Option<String>, server: Option<String>) -> u64 {
+fn start_game(id: String, world: Option<String>, server: Option<String>, anyway: bool) -> u64 {
     let name = instances::get(&id).map(|i| i.name).unwrap_or_default();
-    task::start("play", name, Some(id.clone()), move |t| async move { instances::play(&t, &id, world, server).await })
+    task::start("play", name, Some(id.clone()), move |t| async move { instances::play(&t, &id, world, server, anyway).await })
 }
 
 /// From the tray, also without a window.
 pub fn play_last() {
     tauri::async_runtime::spawn_blocking(|| {
-        if let Some(i) = instances::list().ok().and_then(|l| l.into_iter().filter(|i| i.ready()).max_by_key(|i| i.last_played.max(i.entry.as_ref().map(|e| e.last_played).unwrap_or(0)))) { start_game(i.id, None, None); }
+        if let Some(i) = instances::list().ok().and_then(|l| l.into_iter().filter(|i| i.ready()).max_by_key(|i| i.last_played.max(i.entry.as_ref().map(|e| e.last_played).unwrap_or(0)))) { start_game(i.id, None, None, true); }
     });
 }
 
@@ -223,6 +225,26 @@ async fn content_updates(id: String, kind: String, world: Option<String>) -> R {
         let l = task::blocking(move || content::list(&g, &k, world.as_deref())).await?;
         Ok(json!(content::updates(&l, &i.mc, &i.loader, &kind).await?))
     }.await)
+}
+/// What doesn't fit together, in words.
+#[tauri::command]
+async fn mods_check(id: String) -> R { work(move || Ok(json!(fix::look(&instances::get(&id)?)?))).await }
+/// What would make them fit, or bring all up to date: {changes, left}.
+#[tauri::command]
+fn mods_plan(id: String, bad: Vec<String>, update: bool) -> u64 {
+    task::start("mods", if update { "Updating mods" } else { "Fixing mods" }, Some(id.clone()), move |t| async move { plain(fix::plan(&t, &instances::get(&id)?, &bad, update).await?) })
+}
+#[tauri::command]
+fn mods_apply(id: String) -> u64 {
+    task::start("mods", "Mods", Some(id.clone()), move |t| async move {
+        // Windows doesn't let go of the mods while the loader's message is open
+        if instances::is_running(&id) {
+            if !instances::stuck(&id)? { bail!("Close the game first") }
+            instances::kill(&id)?;
+            for _ in 0..40 { if !instances::is_running(&id) { break } tokio::time::sleep(std::time::Duration::from_millis(250)).await }
+        }
+        fix::apply(&t, &instances::get(&id)?).await
+    })
 }
 /// Which Modrinth project each of these files is: sha1 -> {project, version}.
 #[tauri::command]
@@ -459,7 +481,7 @@ fn main() {
             test_say, start_info, settings_patch, tasks, task_stop, window_ready, quit, update_look, update_install, open_url, open_folder, pick,
             inst_list, inst_create, inst_edit, inst_delete, inst_duplicate, inst_export, inst_play, inst_kill, inst_state, modrinth_show,
             client_versions, client_release, client_install, client_remove, client_get, client_set,
-            content_list, content_toggle, content_remove, content_add, content_install, content_updates, content_projects,
+            content_list, content_toggle, content_remove, content_add, content_install, content_updates, content_projects, mods_check, mods_plan, mods_apply,
             worlds, world_delete, world_backup, servers, server_set, server_ping, logs, log_read, media_list, media_small, media_delete, media_rename, media_show,
             search, project, projects, categories, project_versions, minecraft_versions, loader_versions, pack_info,
             lib_list, lib_thumb, lib_still, lib_preview, lib_save, lib_edit, lib_rename, lib_delete, skin_save, skin_slim, skin_export, look_picture, look_save, look_take, look_send, vanilla_apply,
@@ -481,6 +503,7 @@ fn main() {
                 sync::all();
             });
             update::start();
+            window::leave_when_done();
             #[cfg(feature = "devtest")]
             { test_script(app.handle()); standin::start(); }
             Ok(())

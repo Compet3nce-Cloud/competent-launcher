@@ -20,8 +20,8 @@ def add(name, mc, loader, lv, stage='installed', last=None):
     c.execute('INSERT INTO instance_content_sets(id,instance_id,name,source_kind,status,game_version,loader,loader_version,created,modified) VALUES(?,?,?,?,?,?,?,?,?,?)', (s, i, 'x', 'local', 'available', mc, loader, lv, now(), now()))
     c.commit(); c.close()
     return i, f'{P}/{path}'
-def jar(id, name, ver):
-    b = io.BytesIO(); z = zipfile.ZipFile(b, 'w'); z.writestr(zipfile.ZipInfo('fabric.mod.json'), json.dumps({'schemaVersion': 1, 'id': id, 'version': ver, 'name': name, 'description': f'{name} for tests', 'icon': 'icon.png'})); z.writestr(zipfile.ZipInfo('icon.png'), open('pics/icon2.png', 'rb').read()); z.close(); return b.getvalue()
+def jar(id, name, ver, needs=None):
+    b = io.BytesIO(); z = zipfile.ZipFile(b, 'w'); z.writestr(zipfile.ZipInfo('fabric.mod.json'), json.dumps({'schemaVersion': 1, 'id': id, 'version': ver, 'name': name, 'description': f'{name} for tests', 'icon': 'icon.png', 'depends': needs or {}})); z.writestr(zipfile.ZipInfo('icon.png'), open('pics/icon2.png', 'rb').read()); z.close(); return b.getvalue()
 def w(p, d): os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'wb').write(d if isinstance(d, bytes) else d.encode())
 # ---- projects
 files, projects, versions = {}, {}, {}
@@ -39,6 +39,13 @@ def pack(t, mc):
     b = io.BytesIO(); z = zipfile.ZipFile(b, 'w'); z.writestr('modrinth.index.json', json.dumps(dict(formatVersion=1, game='minecraft', versionId='1', name=t, files=[dict(path='mods/' + f['filename'], hashes=f['hashes'], downloads=[f['url']], fileSize=f['size'])], dependencies={'minecraft': mc, 'fabric-loader': '0.18.4'}))); z.writestr('overrides/config/pack.json', '{"from":"pack"}'); z.close(); return b.getvalue()
 for s, t in [('fabric-api', 'Fabric API'), ('sodium', 'Sodium'), ('lithium', 'Lithium'), ('ferrite-core', 'FerriteCore')]: project(s, t)
 project('iris', 'Iris', deps=['sodium']); project('only-old', 'Only Old', vers=(('1.0', '1.21.11'),)); project('tiny-pack', 'Tiny Pack', 'modpack'); project('nice-textures', 'Nice Textures', 'resourcepack')
+def needy(slug, title, vers): # versions that say what they need: [(version, {id: range})]
+    project(slug, title, vers=[(v, '26.2') for v, _ in vers])
+    for v, n in vers:
+        d = jar(slug, title, v, n); fn = f'{slug}-{v}+26.2.jar'; files[fn] = d
+        f = next(x for x in versions.values() if x['files'][0]['filename'] == fn)['files'][0]; f.update(size=len(d), hashes=dict(sha1=hashlib.sha1(d).hexdigest(), sha512=hashlib.sha512(d).hexdigest()))
+needy('engine', 'Engine', [('1.0', {}), ('1.1', {}), ('2.0', {})]); needy('shady', 'Shady', [('1.0', {'engine': '1.0.x'}), ('1.5', {'engine': '>=1.1 <2'}), ('2.0', {'engine': '>=3'})])
+needy('helper', 'Helper', [('1.0', {})]); needy('menu', 'Menu', [('1.0', {'helper': '>=1.0'})]); needy('hopeless', 'Hopeless', [('1.0', {'nowhere': '*'})])
 # ---- releases, signed
 key = Ed25519PrivateKey.generate(); spki = base64.b64encode(key.public_key().public_bytes(S.Encoding.DER, S.PublicFormat.SubjectPublicKeyInfo)).decode(); open(W + '/key', 'w').write(spki)
 rel = {}
@@ -61,6 +68,12 @@ def nbt(): # {Data: {LevelName, LastPlayed, GameType}}
     return gzip.compress(b'\x0a' + s('') + b'\x0a' + s('Data') + b'\x08' + s('LevelName') + s('Old world') + b'\x04' + s('LastPlayed') + struct.pack('>q', now() * 1000) + b'\x03' + s('GameType') + struct.pack('>i', 1) + b'\x00\x00')
 w(g + '/saves/Old/level.dat', nbt()); os.makedirs(g + '/screenshots'); shutil.copy('pics/sea.png', g + '/screenshots/a.png')
 add('Old Vanilla', '1.8.9', 'vanilla', None)
+if PORT in (18130, 18131):
+    _, g = add('Broken', '26.2', 'fabric', '0.18.4', last=now() - 90000)
+    if PORT == 18130:
+        for f in ('engine-2.0+26.2.jar', 'shady-1.0+26.2.jar', 'menu-1.0+26.2.jar', 'hopeless-1.0+26.2.jar'): w(f'{g}/mods/{f}', files[f])
+        w(g + '/mods/lithium-1.0+26.2.jar.disabled', files['lithium-1.0+26.2.jar'])
+if PORT != 18126: w(W + '/launcher/launcher.json', '{"launcherUpdates": false}')
 # ---- the game's own shield
 from PIL import Image
 sb = io.BytesIO(); Image.new('RGBA', (64, 64), (120, 80, 40, 255)).save(sb, 'PNG'); jb = io.BytesIO(); z = zipfile.ZipFile(jb, 'w'); z.writestr('assets/minecraft/textures/entity/shield/shield_base_nopattern.png', sb.getvalue()); z.close(); w(M + '/meta/versions/26.2/26.2.jar', jb.getvalue())
@@ -112,6 +125,7 @@ shutil.copy(shutil.which('sleep'), W + '/java')
 hand = W + '/hand.log'; open(hand, 'w').close(); at = 0
 print('ready', flush=True)
 while True:
+    if os.path.exists(f'app{PORT - 18120}.log') and 'REFUSE' in open(f'app{PORT - 18120}.log', errors='ignore').read() and not os.path.exists(P + '/Broken/refuse'): w(P + '/Broken/refuse', '1')
     time.sleep(.3)
     with open(hand) as f: f.seek(at); lines = f.read().splitlines(); at = f.tell()
     for l in lines:
@@ -120,6 +134,9 @@ while True:
             i = l.split('/')[-1].split('?')[0]; c = db(); path, = c.execute('SELECT path FROM instances WHERE id=?', (i,)).fetchone(); c.execute('UPDATE instances SET last_played=? WHERE id=?', (now(), i)); c.commit(); c.close(); g = f'{P}/{path}'
             def run(g=g):
                 time.sleep(1); w(g + '/logs/latest.log', '[12:00:00] [main/INFO]: Loading Minecraft 26.2 with Fabric Loader 0.18.4\n[12:00:01] [Render thread/INFO]: Setting user: Tester\n[12:00:01] [Render thread/WARN]: careful --accessToken, secret123, x\n')
+                if os.path.exists(g + '/refuse'): # the loader says no, in a window of its own
+                    w(g + '/logs/latest.log', '[12:00:00] [main/INFO]: Loading Minecraft 26.2 with Fabric Loader 0.18.4\n[12:00:00] [main/ERROR]: Incompatible mods found!\nnet.fabricmc.loader.impl.FormattedException: Some of your mods are incompatible with the game or each other!\n')
+                    subprocess.Popen(['java', '12'], executable=W + '/java', cwd=g).wait(); return
                 x = open(g + '/config/competentclient/settings.properties').read() if os.path.exists(g + '/config/competentclient/settings.properties') else ''
                 pr = subprocess.Popen(['java', '9'], executable=W + '/java', cwd=g); time.sleep(4)
                 w(g + '/config/competentclient/shields/ingame/shield.json', json.dumps(dict(name='Made in the game', type='image', source='picture.png'))); shutil.copy('pics/blue.png', g + '/config/competentclient/shields/ingame/picture.png')

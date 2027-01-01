@@ -28,11 +28,14 @@ export function page(ctx) {
 		const sort = store.get('sort', 'played'), w = word.toLowerCase().trim()
 		const by = { created: i => -(i.created || 0), played: i => -(i.lastPlayed || 0), time: i => -i.played, name: () => 0, mc: () => 0 }[sort]
 		const all = store.instances.filter(i => !w || `${i.name} ${i.mc} ${i.loader} ${i.group}`.toLowerCase().includes(w))
+		const live = i => ['running', 'starting'].includes(stateOf(i))
 		all.sort((a, b) => (b.waiting - a.waiting) || (b.favorite - a.favorite) || by(a) - by(b) || (sort === 'mc' ? b.mc.localeCompare(a.mc, 'en', { numeric: true }) : 0) || a.name.localeCompare(b.name, 'en', { numeric: true }))
-		const groups = [...new Set(all.map(i => i.group))].sort((a, b) => !a - !b || a.localeCompare(b))
+		// what plays stands above everything else
+		const playing = all.filter(live), rest = all.filter(i => !live(i))
+		const groups = [...new Set(rest.map(i => i.group))].sort((a, b) => !a - !b || a.localeCompare(b))
 		const v = look.value('instances')
 		const shut = store.get('groupsFolded', [])
-		fill(list, all.length ? groups.map(g => [groups.length > 1 || g ? h('h2', { onclick: () => { store.set({ groupsFolded: shut.includes(g) ? shut.filter(x => x !== g) : [...shut, g] }); draw() } }, icon(shut.includes(g) ? 'forward' : 'down'), g || 'Without a group') : null, shut.includes(g) ? null : h('div.grid.insts', { 'data-view': v }, all.filter(i => i.group === g).map(card))]) : empty('search', 'Nothing with this name.'))
+		fill(list, all.length ? [playing.length ? [h('h2', icon('play'), 'Now playing'), h('div.grid.insts', { 'data-view': v }, playing.map(card))] : null, ...groups.map(g => [groups.length > 1 || g || playing.length ? h('h2', { onclick: () => { store.set({ groupsFolded: shut.includes(g) ? shut.filter(x => x !== g) : [...shut, g] }); draw() } }, icon(shut.includes(g) ? 'forward' : 'down'), g || (groups.length > 1 ? 'Without a group' : 'Instances')) : null, shut.includes(g) ? null : h('div.grid.insts', { 'data-view': v }, rest.filter(i => i.group === g).map(card))])] : empty('search', 'Nothing with this name.'))
 		const l = w || !store.get('showLast', true) ? null : [...store.instances].filter(i => !i.waiting && i.lastPlayed).sort((a, b) => b.lastPlayed - a.lastPlayed)[0]
 		fill(last, l && h('div.hero.p-card', { onclick: () => go('instance', l.id) }, picture(l.icon, l.iconTime), h('div.grow', h('small', 'Jump back in'), h('div.name.ell', l.name), h('div.chips', chips(l), h('small', 'Played ' + ago(l.lastPlayed)))), playButton(l)))
 	}

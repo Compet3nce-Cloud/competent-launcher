@@ -110,7 +110,7 @@ fn text(z: &mut zip::ZipArchive<fs::File>, name: &str) -> Option<String> {
 }
 
 /// JSON as some mods write it: with line breaks inside texts.
-fn loose(s: &str) -> Option<Value> {
+pub fn loose(s: &str) -> Option<Value> {
     if let Ok(v) = serde_json::from_str(s) { return Some(v) }
     let (mut out, mut inside, mut esc) = (String::new(), false, false);
     for c in s.chars() {

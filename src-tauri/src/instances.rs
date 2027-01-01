@@ -1,6 +1,6 @@
 //! Instances. The Modrinth App makes them and starts them, in its own folders; here is what this launcher adds: making them out of
 //! a version or a modpack with one click, the client, what they share, names, groups, notes, icons.
-use crate::{client, content, game, import, modrinth::{self, Version}, modrinth_app::{self, Entry}, net, paths, settings, sync::{self, Share}, task::{self, Task}, util, vanilla_look};
+use crate::{client, content, fix, game, import, modrinth::{self, Version}, modrinth_app::{self, Entry}, net, paths, settings, sync::{self, Share}, task::{self, Task}, util, vanilla_look};
 use anyhow::{anyhow, bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -487,7 +487,8 @@ pub fn look() -> Result<()> {
     Ok(())
 }
 
-pub async fn play(t: &Task, id: &str, world: Option<String>, server: Option<String>) -> Result<Value> {
+/// Starts the game. When its mods don't fit together it is not started, unless `anyway`: then the answer is {misfit: [what is wrong]}.
+pub async fn play(t: &Task, id: &str, world: Option<String>, server: Option<String>, anyway: bool) -> Result<Value> {
     let i = get(id)?;
     let g = i.folder()?;
     look()?;
@@ -502,6 +503,14 @@ pub async fn play(t: &Task, id: &str, world: Option<String>, server: Option<Stri
                 if let Err(e) = client::install(t, &g, &i.mc).await { t.check()?; task::emit("note", json!({"text": format!("Competent Client was not updated: {}", task::text(&e)), "bad": true})) }
             }
         }
+    }
+    if !anyway {
+        t.status("Checking the mods");
+        let j = i.clone();
+        // a check that fails is no reason not to play
+        let bad = task::blocking(move || fix::look(&j)).await.unwrap_or_else(|e| { util::log(&format!("check: {}", task::text(&e))); vec![] });
+        t.check()?;
+        if !bad.is_empty() { return Ok(json!({"misfit": bad})) }
     }
     t.status("Bringing your settings over");
     let (j, back) = (i.clone(), i.backup);
@@ -528,7 +537,7 @@ pub async fn play(t: &Task, id: &str, world: Option<String>, server: Option<Stri
 /// Follows a game until it ends. The Modrinth App may download something first, so it has ten minutes to begin.
 fn watch(id: String, dir: PathBuf, asked: i64) {
     tauri::async_runtime::spawn(async move {
-        let (mut seen, mut told) = (None, false);
+        let (mut seen, mut told, mut refused) = (None, false, false);
         loop {
             tokio::time::sleep(Duration::from_millis(if seen.is_none() { 1500 } else { 3000 })).await;
             let Some((state, known)) = runs(|r| r.get(&id).map(|x| (x.state, x.pid))) else { return };
@@ -546,7 +555,12 @@ fn watch(id: String, dir: PathBuf, asked: i64) {
                     task::emit("game", json!({"id": id, "state": "running"}));
                     crate::window::game_started();
                 }
-                Some(_) => {}
+                // the loader shows what doesn't fit in a window of its own, and waits there
+                Some(_) => if !refused && util::now() - asked < 300_000 {
+                    let d = dir.clone();
+                    refused = tauri::async_runtime::spawn_blocking(move || fix::refused(&d, asked)).await.unwrap_or(false);
+                    if refused { task::emit("misfit", json!({"id": id, "mods": fix::blamed(&dir, asked, None)})) }
+                },
                 None if seen.is_some() || state == "running" => break,
                 None if util::now() - asked > 600_000 => {
                     runs(|r| r.remove(&id));
@@ -568,7 +582,16 @@ fn watch(id: String, dir: PathBuf, asked: i64) {
             let mut i = get(&id2).ok()?;
             if let Some(s) = seen { if i.made || i.launches > 0 { i.played_ms += util::now() - s; let _ = i.save(); } }
             if let Ok(true) = sync::instance(&i, false) { task::changed("library"); task::changed("saved"); sync::soon() }
-            game::crash_since(&dir, asked)
+            // what can be fixed: mods that don't fit together, or one that is to blame
+            let crash = game::crash_since(&dir, asked);
+            let soon = seen.is_some_and(|s| util::now() - s < 120_000);
+            let misfit = !refused && fix::refused(&dir, asked);
+            let blamed = if crash.is_some() || soon || misfit { fix::blamed(&dir, asked, crash.as_ref().and_then(|c| c["file"].as_str())) } else { vec![] };
+            match crash {
+                Some(mut c) => { c["mods"] = json!(blamed); Some(c) }
+                None if misfit || soon && !refused && !blamed.is_empty() => Some(json!({"file": null, "misfit": misfit, "why": if misfit { "The mods don't fit together." } else { "The game ended while it started." }, "error": "", "mods": blamed})),
+                None => None,
+            }
         }).await.ok().flatten();
         task::changed("instances");
         task::emit("game", json!({"id": id, "state": "", "crash": crash}));
@@ -596,6 +619,12 @@ pub fn kill(id: &str) -> Result<()> {
         None => { runs(|r| r.remove(id)); task::changed("instances") }
     }
     Ok(())
+}
+
+/// It runs, but only to show that its mods don't fit together.
+pub fn stuck(id: &str) -> Result<bool> {
+    let Some(since) = running_since(id) else { return Ok(false) };
+    Ok(fix::refused(&get(id)?.folder()?, since - 120_000))
 }
 
 pub fn running_since(id: &str) -> Option<i64> { runs(|r| r.get(id).filter(|x| x.state == "running").map(|x| x.since)) }

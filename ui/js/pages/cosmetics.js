@@ -6,6 +6,7 @@ import * as theme from '../theme.js'
 import { edit, ONE, RATIO } from '../editor.js'
 import { Doll, front, skinUrl } from '../skin3d.js'
 import { go } from '../app.js'
+import { film, onTile, offTile } from '../film.js'
 
 export const page = (ctx, what) => what === 'wardrobe' ? wardrobe(ctx) : themes(ctx)
 
@@ -21,6 +22,7 @@ function tile(kind, it, on, pick, tall) {
 		const near = tall && !it.video && it.crop && !it.crop.fit && it.crop.width < .5
 		call(near ? 'lib_still' : 'lib_thumb', { kind, id: it.id }).then(f => shot.prepend(tall ? cut(f, it) : picture(f, it))).catch(() => shot.append(icon('image')))
 	}
+	if (it.video && tall) onTile(shot, it)
 	if (it.video) shot.append(h('span.mark', icon('film'), it.audio && icon('sound')))
 	if (!it.builtIn) { const b = btn({ icon: 'dots', kind: 'small bare', hint: 'More' }, ev => itemMenu(ev.currentTarget, kind, it)); b.style.cssText = 'position:absolute;left:.3em;top:.3em;background:#000A;color:#fff'; b.classList.add('over'); shot.append(b) }
 	return e
@@ -41,11 +43,11 @@ function cut(file, it) {
 }
 /** Tiles that stay what they are: only what changed is made again, so nothing flickers and no click gets lost. */
 function shelf() {
-	const have = new Map()
+	const have = new Map(), off = t => { const s = t.e.querySelector?.('.shot'); if (s) offTile(s) }
 	return {
 		get(key, sig, on, make) {
 			let t = have.get(key)
-			if (!t || t.sig !== sig) have.set(key, t = { sig, e: make() })
+			if (!t || t.sig !== sig) { if (t) off(t); have.set(key, t = { sig, e: make() }) }
 			t.e.classList.toggle('on', on)
 			t.e.setAttribute('aria-pressed', String(on))
 			return t.e
@@ -54,6 +56,7 @@ function shelf() {
 			list.forEach((e, i) => { if (grid.children[i] !== e) grid.insertBefore(e, grid.children[i] || null) })
 			while (grid.children.length > list.length) grid.lastChild.remove()
 		},
+		end() { have.forEach(off) },
 	}
 }
 function itemMenu(at, kind, it) {
@@ -148,6 +151,9 @@ async function wardrobe(ctx) {
 	const cover = (name, ratio, i) => part3d(name, i ? `${i.id} ${i.time}` : '', async still => {
 		const u = i ? src(await call('lib_still', { kind: i.kind, id: i.id }), i.time) : null
 		if (still()) await doll.cover(name, u, i?.video ? null : i?.crop, ratio)
+		if (!i?.video || !still()) return
+		const f = await film(i)
+		if (f && still() && !doll.over) doll.film(name, f)
 	})
 	const dress = () => {
 		doll ||= new Doll(canvas, { still: !look.value('animations') })
@@ -233,7 +239,7 @@ async function wardrobe(ctx) {
 	ctx.on('instances', draw)
 	ctx.drop = files => part === 'skins' ? addSkin(files[0]) : edit({ kind: part, file: files[0], done: id => put(part, id) })
 	ctx.dropText = 'Drop a file to add it'
-	ctx.later(() => doll?.end())
+	ctx.later(() => { doll?.end(); kept.end() })
 	drawBar()
 	draw()
 	const known = a => { if (ctx.alive() && (!asked || a)) { asked = true; me = a; update() } }

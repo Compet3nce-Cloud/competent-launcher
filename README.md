@@ -14,12 +14,13 @@ The client alone: [for 26.2](https://github.com/Compet3nce-Cloud/competent-clien
 ## What it does
 - **Instances** of your own, from Modrinth, from a file or from another launcher. Edit, duplicate, export and back them up.
 - **Add** mods, modpacks, resource packs, shaders and data packs from Modrinth, and keep them up to date.
+- **Mods that fit together**: one button brings all mods of an instance up to date, and when mods keep the game from starting, the launcher finds the versions that work together.
 - **Saved settings**: mod configs, the client's settings and Minecraft's own options go along into every instance you want.
 - **Wardrobe and themes** for the client, for the launcher and for Minecraft without the client.
 - **Customization**: buttons, colours, layout, looks, motion, sounds, switches and text.
 
 ## Updates
-The launcher updates itself. It looks here for a new version, downloads it and installs it when you close the launcher. **Settings > General > Updates** turns this off.
+The launcher updates itself. It looks here for a new version when it starts, downloads it, installs it and comes back by itself. While a game runs it waits until you close the launcher. **Settings > General > Updates** turns this off.
 
 An update is only installed if it is signed by the client's maker and its checksum is right. Get the launcher only from this page.
 

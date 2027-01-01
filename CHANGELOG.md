@@ -2,6 +2,14 @@
 
 A big update raises the second number, a small one the third.
 
+## 0.12.1 - 2027-01-01
+- Updates of the launcher load as soon as it starts, with a window that shows how far they are, and go in by themselves. Before, a launcher that was closed again quickly never got them.
+- Wardrobe: capes, shields and wallpapers made of videos move, on their tiles and on the figure.
+- Update all mods: in the mods of every instance and in its menu. It only takes versions that work together.
+- Mods that don't fit together are found before the game starts. Fix it picks versions from Modrinth that fit, adds what is missing, and shows what changes first. It also helps after a crash that a mod caused.
+- Updating a mod works again, and a mod that is turned off stays off.
+- Instances come first in the navigation, and the ones that are running stand on top.
+
 ## 0.11.1 - 2027-01-01
 - The launcher stays open when an instance starts. Settings > Game can still minimize it or send it to the tray.
 - Wardrobe: what you pick shows at once, nothing flickers, and no click gets lost while the launcher saves.

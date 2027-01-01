@@ -123,6 +123,7 @@ export async function start() {
 		}),
 		listen('note', n => toast(n.text, { bad: n.bad })),
 		listen('game', g => tell('game', g)),
+		listen('misfit', m => tell('misfit', m)),
 		listen('slow', s => tell('slow', s)),
 		listen('update', u => { info.update = u; tell('update') }),
 	])

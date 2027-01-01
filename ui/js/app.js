@@ -4,11 +4,13 @@ import * as store from './store.js'
 import * as look from './look.js'
 import * as theme from './theme.js'
 import { startGame, create, stateOf } from './play.js'
+import { misfit } from './fix.js'
+import * as update from './update.js'
 
-/** The sections, A to Z: [id, name, icon, [[id, name, icon]]] */
+/** The sections: the instances, then the others A to Z: [id, name, icon, [[id, name, icon]]] */
 const NAV = [
-	['cosmetics', 'Cosmetics', 'shirt', [['themes', 'Themes', 'palette'], ['wardrobe', 'Wardrobe', 'shirt']]],
 	['instances', 'Instances', 'box', []],
+	['cosmetics', 'Cosmetics', 'shirt', [['themes', 'Themes', 'palette'], ['wardrobe', 'Wardrobe', 'shirt']]],
 	['media', 'Media', 'image', [['replays', 'Replays', 'film'], ['screenshots', 'Screenshots', 'camera']]],
 	['settings', 'Settings', 'gear', [['customization', 'Customization', 'sliders'], ['game', 'Game', 'play'], ['general', 'General', 'gear'], ['saved', 'Saved settings', 'save']]],
 ]
@@ -148,7 +150,7 @@ function jobs() {
 
 function footer() {
 	const u = store.info.update, run = store.instances.filter(i => i.state === 'running')
-	fill(foot, run.map(i => h('div', h('span.good', '● '), i.name)), u?.ready ? btn({ text: `Update to ${u.version}`, icon: 'download', kind: 'small accent', hint: 'The launcher starts again. Without a click it is installed when you close the launcher.' }, async () => { await store.flush(); await call('update_install') }) : h('div', 'Launcher ' + store.info.version))
+	fill(foot, run.map(i => h('div', h('span.good', '● '), i.name)), u?.ready ? btn({ text: `Update to ${u.version}`, icon: 'download', kind: 'small accent', hint: 'The launcher starts again. Without a click it is installed when you close the launcher.' }, update.install) : h('div', u?.version ? `${u.version} is coming` + (u.progress ? `, ${Math.round(u.progress * 100)}%` : '') : 'Launcher ' + store.info.version))
 }
 
 // ---------- search everything: Ctrl K ----------
@@ -240,7 +242,8 @@ listen('tauri://drag-drop', async e => {
 
 store.on('jobs', jobs)
 store.on('instances', () => { nav(); footer() })
-store.on('update', footer)
+store.on('update', () => { footer(); update.news() })
+store.on('misfit', m => misfit(m.id, { bad: m.mods }))
 store.on('look', c => { if ('menuLayout' in c) reload() })
 store.on('slow', s => toast(`${store.instance(s.id)?.name || 'The game'} has not started yet. The Modrinth App may still be downloading, or it needs you.`, { time: 30000, button: 'Show it', do: () => call('modrinth_show') }))
 store.on('game', g => {
@@ -248,6 +251,8 @@ store.on('game', g => {
 	if (i) { i.state = g.state; nav(); footer(); store.tell('state', i) }
 	if (g.crash) {
 		const c = g.crash
+		const log = c.file ? () => go('instance', g.id, 'logs', c.file) : () => go('instance', g.id, 'logs')
+		if (c.misfit || c.mods?.length) return misfit(g.id, { bad: c.mods, title: c.misfit ? null : `${i?.name || 'The game'} crashed`, text: [c.why, c.error].filter(Boolean).join(' '), log })
 		dialog({ title: `${i?.name || 'The game'} crashed`, icon: 'warn', body: [h('p', c.why || 'The game ended with an error.'), c.error && h('p.dim.sel', { style: { 'margin-top': '.6em', 'overflow-wrap': 'anywhere' } }, c.error)], buttons: [{ text: 'Close', kind: 'bare' }, { text: 'Open the report', kind: 'accent', icon: 'file', do: () => go('instance', g.id, 'logs', c.file) }] })
 	}
 })
@@ -265,6 +270,7 @@ async function start() {
 		// shown once there is something to see
 		requestAnimationFrame(() => requestAnimationFrame(() => call('window_ready')))
 		theme.start().catch(oops)
+		update.news()
 		await first
 		if (!store.get('welcomed')) (await import('./pages/welcome.js')).welcome()
 	} catch (e) { call('window_ready').catch(() => {}); fill(page, h('div.empty', icon('warn'), h('p', String(e?.message || e)))); console.error(e) }

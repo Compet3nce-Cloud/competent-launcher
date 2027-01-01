@@ -4,6 +4,7 @@ import * as store from '../store.js'
 import { go, swap } from '../app.js'
 import { playButton, instanceMenu, startGame, remove, parts, PARTS, clientVersions } from '../play.js'
 import { chips } from './instances.js'
+import { updateAll } from '../fix.js'
 
 const TABS = [['client', 'Client', 'bolt'], ['logs', 'Logs', 'file'], ['mod', 'Mods', 'puzzle'], ['resourcepack', 'Resource packs', 'layers'], ['servers', 'Servers', 'server'], ['settings', 'Settings', 'sliders'], ['shader', 'Shaders', 'sparkle'], ['worlds', 'Worlds', 'world']]
 
@@ -61,7 +62,9 @@ export async function content(ctx, get, kind, world, body) {
 		const l = all.filter(f => (!w || `${f.name} ${f.file} ${f.description}`.toLowerCase().includes(w)) && (show === 'all' || (show === 'on') === f.on))
 		info.textContent = all.length ? many(all.length, one) + (all.some(f => !f.on) ? `, ${all.filter(f => !f.on).length} off` : '') : ''
 		const n = Object.keys(updates).length
-		fill(up, n ? btn({ text: `Update ${n === 1 ? '1' : 'all ' + n}`, icon: 'download', kind: 'accent' }, async () => { for (const s of Object.keys(updates)) await update(all.find(f => f.sha1 === s), updates[s]); toast('Everything is up to date') }) : null)
+		// mods change together, so that they still fit
+		if (kind === 'mod') fill(up, all.length ? btn({ text: n ? `Update all mods (${n})` : 'Update all mods', icon: 'download', kind: n ? 'accent' : '', off: get().state === 'running' && 'Close the game first' }, () => updateAll(id)) : null)
+		else fill(up, n ? btn({ text: `Update ${n === 1 ? '1' : 'all ' + n}`, icon: 'download', kind: 'accent' }, async () => { for (const s of Object.keys(updates)) await update(all.find(f => f.sha1 === s), updates[s]); toast('Everything is up to date') }) : null)
 		fill(list, l.length ? l.map(f => {
 			const k = known[f.sha1], p = k?.project, u = updates[f.sha1]
 			const open = p ? () => go('project', p.slug || p.id, id) : null
@@ -72,7 +75,14 @@ export async function content(ctx, get, kind, world, body) {
 				h('small.hide-narrow', size(f.size)), kind === 'resourcepack' || kind === 'datapack' && f.folder ? null : toggle(f.on, on => toggleOne(f, on), { label: f.name }), btn({ icon: 'dots', kind: 'bare small', hint: 'More' }, e => more(e.currentTarget, f, open)))
 		}) : all.length ? empty('search', 'Nothing with this name.') : empty({ mod: 'puzzle', resourcepack: 'layers', shader: 'sparkle', datapack: 'data' }[kind], `No ${one}s yet. Get some from Modrinth, or drop files here.`, btn({ text: 'Browse Modrinth', icon: 'compass', kind: 'accent' }, browse)))
 	}
-	const update = async (f, v) => { await store.job(call('content_install', { ...where, version: v.id, title: f.name })); delete updates[f.sha1] }
+	const update = async (f, v) => {
+		const [file] = await store.job(call('content_install', { ...where, version: v.id, title: f.name }))
+		// one that is turned off stays off
+		if (!f.on && file) await call('content_toggle', { ...where, file, on: false }).catch(oops)
+		delete updates[f.sha1]
+	}
+	/** What is newer, by the checksum of the file that is there. */
+	const newer = async () => { const l = await call('content_updates', where), out = {}; for (const u of l) { const f = all.find(f => f.file === u.file); if (f) out[f.sha1] = u.version } return out }
 	const more = (at, f, open) => menu(at, [
 		open && { text: 'On Modrinth', icon: 'compass', do: open }, { text: 'Show the folder', icon: 'folder', do: () => call('open_folder', { id, sub: world ? `saves/${world}/datapacks` : folder }) }, known[f.sha1]?.project && { text: 'Other versions', icon: 'clock', do: () => go('project', known[f.sha1].project.id, id) }, null,
 		{ text: 'Delete', icon: 'trash', danger: true, do: async () => { await call('content_remove', { ...where, file: f.file }); toast(f.name + ' is in the recycle bin') } },
@@ -83,11 +93,11 @@ export async function content(ctx, get, kind, world, body) {
 	ctx.dropText = `Drop ${one}s (.${end}) to add them`
 	ctx.on('content', () => load().catch(() => {}))
 	fill(body, world && h('div.bar', btn({ text: 'Worlds', icon: 'back', kind: 'bare' }, () => swap('instance', id, 'worlds')), h('span', 'Data packs of ' + world)), h('div.bar', h('div.grow', field({ icon: 'search', placeholder: `Search ${one}s`, live: v => { word = v; draw() } })), kind === 'mod' && segments([['all', 'All'], ['off', 'Off'], ['on', 'On']], 'all', v => { show = v; draw() }), up,
-		btn({ icon: 'refresh', hint: 'Look for updates' }, async () => { updates = await call('content_updates', where); draw(); if (!Object.keys(updates).length) toast('Everything is up to date') }),
+		btn({ icon: 'refresh', hint: 'Look for updates' }, async () => { updates = await newer(); draw(); if (!Object.keys(updates).length) toast('Everything is up to date') }),
 		btn({ icon: 'folder', hint: 'Add files' }, async () => { const f = await call('pick', { kind: kind === 'mod' ? 'mod' : 'zip', title: `Add ${one}s`, many: true }); if (f.length) await add(f) }), btn({ text: 'Browse', icon: 'compass', kind: 'accent' }, browse)), h('div', { style: { margin: '-.3em 0 .5em' } }, info), list)
 	fill(list, wait())
 	await load()
-	if (kind !== 'datapack') call('content_updates', where).then(u => { updates = u; if (ctx.alive() && all) draw() }).catch(() => {})
+	if (kind !== 'datapack') newer().then(u => { updates = u; if (ctx.alive() && all) draw() }).catch(() => {})
 }
 
 // ---------- the client ----------

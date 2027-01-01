@@ -30,7 +30,8 @@
 		await store.set({ 'vanilla.theme': theme, 'vanilla.shield': shield, 'vanilla.music': true }); await store.flush(); const bad = await I('vanilla_apply'); ok('vanilla look', !bad.length, bad)
 		ok('pack is there', (await I('content_list', { id, kind: 'resourcepack', world: null })).some(p => p.file === 'Competent Look.zip'))
 		await I('lib_delete', { kind: 'capes', id: 'ruby' }); await wait(2600); ok('deleted', !(await I('lib_list', { kind: 'capes' })).some(c => c.id === 'ruby'))
-		store.set({ theme }); await wait(500); app.go('cosmetics', 'wardrobe'); await wait(1500)
+		store.set({ theme }); await wait(500); app.go('cosmetics', 'wardrobe'); await wait(3500)
+		const v4 = document.querySelector('#page video'); ok('cape plays in its tile', v4 && !v4.paused, [...document.querySelectorAll('#page video')].length + ' ' + v4?.error?.message); if (v4) { const a = v4.currentTime; await wait(600); ok('it moves', v4.currentTime !== a, v4.currentTime + ' ' + v4.readyState + ' ' + v4.error?.code) } say('SHOT 4'); await wait(900)
 	} catch (e) { say('FAIL script ' + (e.stack || e) + ' ' + e) }
 	say('DONE')
 })()

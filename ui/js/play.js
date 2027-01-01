@@ -2,6 +2,7 @@
 import { h, icon, btn, call, fill, dialog, field, segments, toggle, choose, toast, oops, picture, row, src, menu, ask, askText, LOADERS, loaderName, wait, sortBy, size, many, ago } from './ui.js'
 import * as store from './store.js'
 import { go } from './app.js'
+import { misfit, updateAll, fix } from './fix.js'
 
 // ---------- starting ----------
 
@@ -11,7 +12,11 @@ export async function startGame(id, extra = {}) {
 	if (starting.has(id)) return
 	starting.add(id)
 	store.tell('state', store.instance(id) || { id })
-	try { await store.flush(); await store.job(call('inst_play', { id, world: extra.world ?? null, server: extra.server ?? null })) }
+	try {
+		await store.flush()
+		const r = await store.job(call('inst_play', { id, world: extra.world ?? null, server: extra.server ?? null, anyway: !!extra.anyway }))
+		if (r?.misfit) misfit(id, { why: r.misfit, again: extra })
+	}
 	catch (e) { oops(e) }
 	finally { starting.delete(id); store.tell('state', store.instance(id) || { id }) }
 }
@@ -36,9 +41,11 @@ export function instanceMenu(at, i, o = {}) {
 		{ text: 'Duplicate', icon: 'copy', off: i.waiting, do: () => duplicate(i) },
 		{ text: 'Export as a modpack', icon: 'upload', off: i.waiting, do: () => exportPack(i) },
 		{ text: i.favorite ? 'Remove from favourites' : 'Favourite', icon: 'star', do: () => call('inst_edit', { id: i.id, change: { favorite: !i.favorite } }) },
+		i.loader !== 'vanilla' && { text: 'Fix the mods', icon: 'wand', off: i.waiting || i.missing || live && 'Close the game first', do: () => fix(i.id) },
 		{ text: 'Folder', icon: 'folder', off: i.waiting, do: () => call('open_folder', { id: i.id, sub: '' }) },
 		{ text: 'Group', icon: 'grid', small: i.group || '', do: async () => { const g = await askText('Group', i.group, 'Save', { text: 'Instances with the same group stand together. Empty takes it out.', empty: true, max: 32 }); if (g !== null) await call('inst_edit', { id: i.id, change: { group: g } }) } },
 		{ text: 'Rename', icon: 'pencil', do: async () => { const n = await askText('Rename', i.name, 'Save'); if (n) await call('inst_edit', { id: i.id, change: { name: n } }) } },
+		i.loader !== 'vanilla' && { text: 'Update all mods', icon: 'download', off: i.waiting || i.missing || live && 'Close the game first', do: () => updateAll(i.id) },
 		null,
 		{ text: 'Delete', icon: 'trash', danger: true, off: live && 'Close the game first', do: () => remove(i) },
 	].filter(x => x !== false), { right: o.right })

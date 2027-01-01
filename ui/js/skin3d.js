@@ -1,5 +1,6 @@
 // The figure in the wardrobe: a skin, a cape and a shield on a small WebGL model. It only draws when something moves.
 import { src } from './ui.js'
+import { player, drop } from './film.js'
 
 const VS = `attribute vec3 p; attribute vec2 t; attribute vec3 n; uniform mat4 m; uniform mat4 v; varying vec2 uv; varying float l;
 void main() { gl_Position = v * m * vec4(p, 1.); uv = t; vec3 w = mat3(m) * n; l = .62 + .38 * max(0., dot(normalize(w), normalize(vec3(.35, .8, .75)))); }`
@@ -60,6 +61,7 @@ export class Doll {
 		this.pitch = .1
 		this.still = still
 		this.pics = {}
+		this.films = {}
 		this.slim = false
 		if (!this.begin()) return
 		// the graphics card may drop it, as when a game starts: then it is made again
@@ -99,9 +101,9 @@ export class Doll {
 			if (Math.abs(d) < .01) { this.yaw = this.goal; this.goal = null } else this.yaw += d * .2
 			return this.draw()
 		}
-		if (!this.still || this.movie) this.draw()
+		if (!this.still || Object.keys(this.films).length) this.draw()
 	}
-	end() { this.over = true; clearInterval(this.loop); this.g?.getExtension('WEBGL_lose_context')?.loseContext(); this.g = null }
+	end() { this.over = true; for (const n of Object.keys(this.films)) this.cut(n); clearInterval(this.loop); this.g?.getExtension('WEBGL_lose_context')?.loseContext(); this.g = null }
 	/** Turns to its front or back. */
 	face(back) { const to = back ? Math.PI + .45 : .5, round = Math.PI * 2; this.goal = to + Math.round((this.yaw - to) / round) * round; if (this.still) { this.yaw = this.goal; this.goal = null; this.draw() } }
 
@@ -144,9 +146,18 @@ export class Doll {
 		this.put('skin', skin64(i))
 		this.draw()
 	}
+	/** A video instead of the picture of a part, which is there until the video runs. */
+	film(name, url) {
+		this.cut(name)
+		const v = this.films[name] = player(url)
+		v.addEventListener('error', () => { if (this.films[name] === v) this.cut(name) })
+		v.play().catch(() => {})
+	}
+	cut(name) { const v = this.films[name]; if (v) { delete this.films[name]; drop(v) } }
 	/** A cape or shield: its picture, cut to the shape of the part (w : h), or nothing. */
 	async cover(name, url, crop, ratio, pixels) {
 		const want = this['want' + name] = {}
+		this.cut(name)
 		if (!url) { this.put(name, null); return this.draw() }
 		const i = await load(url)
 		if (want !== this['want' + name] || this.over) return
@@ -173,6 +184,7 @@ export class Doll {
 		g.clearColor(0, 0, 0, 0)
 		g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT)
 		if (!this.tex.skin) return
+		for (const [n, v] of Object.entries(this.films)) if (v.readyState > 1 && v.currentTime !== v.shown) { v.shown = v.currentTime; this.put(n, v, true) }
 		const t = this.still ? 0 : (performance.now() - this.t0) / 1000
 		const cam = mul(mul(view(.62, W / H, 10, 200), move(0, 0, -64 * Math.max(1, .62 / (W / H)))), mul(turnX(this.pitch), mul(turnY(this.yaw), move(0, -16.2, 0))))
 		g.uniformMatrix4fv(this.at.v, false, cam)

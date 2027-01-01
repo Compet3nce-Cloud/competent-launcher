@@ -1,6 +1,6 @@
 [package]
 name = "competent-launcher"
-version = "0.11.1"
+version = "0.12.1"
 edition = "2021"
 description = "Competent Launcher"
 
@@ -29,6 +29,7 @@ sysinfo = { version = "0.33", default-features = false, features = ["system"] }
 open = "5"
 trash = "5"
 url = "2"
+toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }
 rusqlite = { version = "0.37", features = ["bundled"] }
 
 [target.'cfg(windows)'.dependencies]

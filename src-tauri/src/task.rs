@@ -41,6 +41,8 @@ pub struct Task {
     stop: AtomicBool,
     state: Mutex<State>,
     told: Mutex<Instant>,
+    /// Who is told the progress instead of the list of running work.
+    ear: Option<fn(f32)>,
 }
 
 impl Task {
@@ -61,6 +63,7 @@ impl Task {
         self.tell(true);
     }
     pub fn progress(&self, p: f32) {
+        if let Some(f) = self.ear { return f(p.clamp(0.0, 1.0)) }
         self.state.lock().unwrap().progress = Some(p.clamp(0.0, 1.0));
         self.tell(false);
     }
@@ -77,8 +80,11 @@ impl Task {
 }
 
 /// A task nobody sees, for work inside something else and for tests.
-pub fn silent() -> Arc<Task> {
+pub fn silent() -> Arc<Task> { with_ear(None) }
+
+pub fn with_ear(ear: Option<fn(f32)>) -> Arc<Task> {
     Arc::new(Task {
+        ear,
         stop: AtomicBool::new(false),
         told: Mutex::new(Instant::now()),
         state: Mutex::new(State { id: 0, kind: String::new(), title: String::new(), status: String::new(), progress: None, done: false, stopped: false, error: None, result: Value::Null, instance: None }),

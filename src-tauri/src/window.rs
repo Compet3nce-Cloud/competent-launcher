@@ -95,6 +95,19 @@ pub fn stays() -> bool {
     !QUIT.load(Ordering::Relaxed) && (GONE_FOR_GAME.load(Ordering::Relaxed) || instances::any_running() || settings::flag("closeToTray", false) || task::list().as_array().is_some_and(|l| !l.is_empty()))
 }
 
+/// It stayed for a game or some work after its window was closed: once that is over nobody needs it, and an update can go in.
+pub fn leave_when_done() {
+    std::thread::spawn(|| {
+        let mut idle = 0;
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(5));
+            let Some(app) = task::APP.get() else { continue };
+            idle = if app.get_webview_window("main").is_none() && !stays() { idle + 1 } else { 0 };
+            if idle >= 3 { return quit(app, "nothing left to do") }
+        }
+    });
+}
+
 pub fn quit(app: &AppHandle, who: &str) {
     util::log(&format!("quit: {who}"));
     QUIT.store(true, Ordering::Relaxed);

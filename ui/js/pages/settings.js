@@ -6,6 +6,7 @@ import * as sound from '../sound.js'
 import { go, swap, KEYS, keyOf, keyName } from '../app.js'
 import { swatch } from '../color.js'
 import { edit } from '../editor.js'
+import { install } from '../update.js'
 
 export const page = (ctx, what, sub) => ({ customization, game, general, saved })[what](ctx, sub)
 
@@ -141,8 +142,8 @@ function general(ctx) {
 		fill(body, title('Controls', 'sliders'), h('div.grid', { style: { '--min': '21em', gap: '4px' } }, Object.keys(KEYS).sort((a, b) => KEYS[a][0].localeCompare(KEYS[b][0])).map(key)), h('p.dim', { style: { 'margin-top': '.5em' } }, 'Delete takes a key away, Esc stops.'),
 			title('Files', 'folder'), rows(row('Folder of the launcher', store.info.folder, btn({ text: 'Open', icon: 'folder' }, () => call('open_folder', { id: null, sub: '' })))),
 			title('Startup', 'bolt'), rows(flag('closeToTray', 'Close to the tray', 'The launcher keeps running when its window is closed. Otherwise it ends, unless a game runs.', false), row('Start page', null, choose([['cosmetics/themes', 'Themes'], ['cosmetics/wardrobe', 'Wardrobe'], ['instances', 'Instances'], ['media/screenshots', 'Screenshots']].sort((a, b) => a[1].localeCompare(b[1])), store.get('startPage', 'instances'), v => store.set({ startPage: v }), { label: 'Start page' }))),
-			title('Updates', 'download'), rows(flag('clientUpdates', 'Update the client by itself', 'In instances made here, before the game starts.'), flag('launcherUpdates', 'Update the launcher by itself', 'Downloaded in the background, checked by its signature, and installed when you close it.'),
-				row('Competent Launcher ' + store.info.version, u?.ready ? `${u.version} is ready.` : u?.version ? `${u.version} is out.` : null, u?.ready ? btn({ text: 'Restart and update', icon: 'download', kind: 'accent' }, async () => { await store.flush(); await call('update_install') }) : btn({ text: 'Look for an update', icon: 'refresh' }, async () => { const r = await call('update_look'); if (!r) toast('This is the newest version') }))),
+			title('Updates', 'download'), rows(flag('clientUpdates', 'Update the client by itself', 'In instances made here, before the game starts.'), flag('launcherUpdates', 'Update the launcher by itself', 'When it starts, and every half an hour. Checked by its signature.'),
+				row('Competent Launcher ' + store.info.version, u?.ready ? `${u.version} is ready.` : u?.version ? `${u.version} is ${u.progress ? 'coming, ' + Math.round(u.progress * 100) + '%' : 'out'}.` : null, u?.ready ? btn({ text: 'Restart and update', icon: 'download', kind: 'accent' }, install) : btn({ text: 'Look for an update', icon: 'refresh' }, async () => { const r = await call('update_look'); if (!r) toast('This is the newest version') }))),
 			u?.changes?.length ? h('ul.dim', { style: { padding: '.6em 0 0 1.8em' } }, u.changes.flatMap(c => (c.lines || []).map(l => h('li', l)))) : null)
 	}
 	ctx.head('General', ['Settings'])
