@@ -1,0 +1,36 @@
+(async () => {
+	const I = window.__TAURI__.core.invoke, say = t => I('test_say', { text: String(t) }), wait = ms => new Promise(r => setTimeout(r, ms))
+	addEventListener('error', e => say('PAGE ERROR ' + e.message)); addEventListener('unhandledrejection', e => say('REJECTED ' + (e.reason?.stack || e.reason)))
+	const ok = (n, c, x = '') => say(`${c ? 'ok  ' : 'FAIL'} ${n} ${c ? '' : typeof x === 'string' ? x : JSON.stringify(x)}`)
+	try {
+		const store = await import('/js/store.js'), app = await import('/js/app.js'), look = await import('/js/look.js')
+		const J = (c, a) => store.job(I(c, a))
+		ok('window', document.querySelectorAll('.inst').length === 2, document.getElementById('page').textContent.slice(0, 200))
+		const P = '/home/user/uitest/pics/'
+		;[...document.querySelectorAll('.dialog button')].find(b => b.textContent === 'Bring it over').click(); await wait(3000)
+		const v = await J('video_open', { path: P + 'clip.mp4' }); ok('video read', v.width === 640 && v.height === 360 && v.sound && Math.abs(v.seconds - 6) < .2, v)
+		const play = await J('video_playable', { video: v }); ok('playable here', !!play)
+		const base = { start: 1, end: 3, sound: true, crop: null, offset: 0, piece: false, image: null, video: null, id: null }
+		const save = x => J('lib_save', { item: { ...base, ...x } })
+		const theme = await save({ kind: 'themes', name: 'Clip', video: v, crop: { x: .1, y: .1, width: .5, height: .5, fit: false } })
+		const cape = await save({ kind: 'capes', name: 'Moving', video: v, sound: false })
+		const shield = await save({ kind: 'shields', name: 'Blue', image: P + 'blue.png' })
+		const paper = await save({ kind: 'wallpapers', name: 'Sea', image: P + 'sea.png', crop: { x: 0, y: 0, width: .3, height: 1, fit: false } })
+		const skin = await I('skin_save', { id: null, name: 'Me', slim: false, png: P + 'skin.png' })
+		say('     ' + [theme, cape, shield, paper, skin].join(' '))
+		for (const k of ['themes', 'capes', 'shields', 'wallpapers', 'skins']) for (const it of await I('lib_list', { kind: k })) ok('thumb ' + k + '/' + it.id, /\.(png|jpg|webp)$/.test(await I('lib_thumb', { kind: k, id: it.id }).catch(e => 'x ' + e)))
+		ok('preview of a theme', /\.mp4$/.test(await J('lib_preview', { kind: 'themes', id: theme })))
+		await store.setClient({ menuTheme: theme, capeChoice: 'custom/' + cape, 'shields.shield': 'custom/' + shield, 'wardrobe.skin': skin, 'phone.picture': 'custom/' + paper })
+		let e = await J('lib_edit', { kind: 'themes', id: theme }); ok('edit opens the original', e.video.path === P + 'clip.mp4' && e.start === 1 && e.end === 3, e)
+		await save({ kind: 'themes', id: theme, name: 'Clip 2', video: v, start: 2, end: 5, sound: false }); e = await I('lib_list', { kind: 'themes' }); ok('changed', e.some(t => t.id === theme && t.name === 'Clip 2' && !t.audio), e)
+		const look1 = await I('look_save', { part: 'window', image: P + 'sea.png', crop: { x: 0, y: 0, width: .5, height: .5, fit: false } }); const lp = await I('look_picture', { name: look1 }); ok('look picture', lp.width > 10, lp); await I('look_send', { names: [look1] }); await store.setClient({ 'style.panel': 'picture;100;' + look1 })
+		await wait(2600); await say('SYNCED')
+		// without the client
+		const id = await J('inst_create', { plan: { name: 'Plain', mc: '26.2', loader: 'vanilla', client: false, take: [] } }); await store.loadInstances()
+		await store.set({ 'vanilla.theme': theme, 'vanilla.shield': shield, 'vanilla.music': true }); await store.flush(); const bad = await I('vanilla_apply'); ok('vanilla look', !bad.length, bad)
+		ok('pack is there', (await I('content_list', { id, kind: 'resourcepack', world: null })).some(p => p.file === 'Competent Look.zip'))
+		await I('lib_delete', { kind: 'capes', id: 'ruby' }); await wait(2600); ok('deleted', !(await I('lib_list', { kind: 'capes' })).some(c => c.id === 'ruby'))
+		store.set({ theme }); await wait(500); app.go('cosmetics', 'wardrobe'); await wait(1500)
+	} catch (e) { say('FAIL script ' + (e.stack || e) + ' ' + e) }
+	say('DONE')
+})()

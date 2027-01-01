@@ -1,0 +1,13 @@
+(async () => {
+	const I = window.__TAURI__.core.invoke, say = t => I('test_say', { text: String(t) }), wait = ms => new Promise(r => setTimeout(r, ms))
+	addEventListener('error', e => say('PAGE ERROR ' + e.message)); addEventListener('unhandledrejection', e => say('REJECTED ' + (e.reason?.stack || e.reason)))
+	const ok = (n, c, x = '') => say(`${c ? 'ok  ' : 'FAIL'} ${n} ${c ? '' : typeof x === 'string' ? x : JSON.stringify(x)}`)
+	try {
+		const store = await import('/js/store.js'), app = await import('/js/app.js'), look = await import('/js/look.js')
+		const J = (c, a) => store.job(I(c, a))
+		ok('window', document.querySelectorAll('.inst').length === 2, document.getElementById('page').textContent.slice(0, 200))
+		await store.set({ welcomed: true }); document.querySelector('.dialog')?.remove(); document.querySelectorAll('#layers > *').forEach(x => x.remove())
+		const u = await I('update_look'); ok('ready', u.ready); await wait(2500); await I('update_install')
+	} catch (e) { say('FAIL script ' + (e.stack || e) + ' ' + e) }
+	say('DONE')
+})()

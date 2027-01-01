@@ -1,0 +1,50 @@
+[package]
+name = "competent-launcher"
+version = "0.1.0"
+edition = "2021"
+description = "Competent Launcher"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "protocol-asset", "image-png"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "io-util", "process", "sync", "time", "net"] }
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "http2", "json", "stream", "multipart", "gzip", "form", "query"] }
+futures-util = "0.3"
+anyhow = "1"
+sha1 = "0.10"
+sha2 = "0.10"
+ed25519-dalek = "2"
+base64 = "0.22"
+rand = "0.9"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+flate2 = "1"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "webp", "gif"] }
+sysinfo = { version = "0.33", default-features = false, features = ["system"] }
+open = "5"
+trash = "5"
+url = "2"
+rusqlite = { version = "0.37", features = ["bundled"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Security_Cryptography", "Win32_Foundation", "Win32_System_Threading", "Win32_System_Registry"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+panic = "abort"
+
+[profile.dev]
+debug = 1
+
+[features]
+default = []
+# only for tests on the developer's computer: start the game without an account, other release addresses
+devtest = []

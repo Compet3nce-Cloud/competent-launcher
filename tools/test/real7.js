@@ -1,0 +1,20 @@
+(async () => {
+	const I = window.__TAURI__.core.invoke, say = t => I('test_say', { text: String(t) }), wait = ms => new Promise(r => setTimeout(r, ms))
+	addEventListener('error', e => say('PAGE ERROR ' + e.message)); addEventListener('unhandledrejection', e => say('REJECTED ' + (e.reason?.stack || e.reason)))
+	const ok = (n, c, x = '') => say(`${c ? 'ok  ' : 'FAIL'} ${n} ${c ? '' : typeof x === 'string' ? x : JSON.stringify(x)}`)
+	try {
+		const store = await import('/js/store.js'), app = await import('/js/app.js'), look = await import('/js/look.js')
+		const J = (c, a) => store.job(I(c, a))
+		ok('window', document.querySelectorAll('.inst').length === 2, document.getElementById('page').textContent.slice(0, 200))
+		await store.set({ onPlay: 'keep', welcomed: true }); document.querySelectorAll('#layers > *').forEach(x => x.remove())
+		const at = Date.now(), t = n => say('     ' + n + ' ' + ((Date.now() - at) / 1000).toFixed(1) + ' s')
+		const vs = await I('client_versions'); ok('client versions', vs.includes('26.2') && vs.includes('1.21.11'), vs)
+		const id = await J('inst_create', { plan: { name: 'Real', mc: '26.2', loader: 'fabric', client: true, faster: true, take: [] } }); t('made'); await store.loadInstances(); let n = store.instance(id)
+		let m = await I('content_list', { id, kind: 'mod', world: null }); say('     ' + n.loaderVersion + ' ' + m.map(x => x.file).join(', ')); ok('client and mods', n.client?.version === '1.14.13' && m.length >= 4, n)
+		await J('content_install', { id, kind: 'mod', world: null, version: (await I('project_versions', { id: 'iris', mc: '26.2', loaders: ['fabric'] }))[0].id, title: 'Iris' }); t('iris')
+		const id2 = await J('inst_duplicate', { id, name: 'Real older', mc: '1.21.11', loader: 'fabric' }); t('duplicate'); m = await I('content_list', { id: id2, kind: 'mod', world: null }); say('     ' + m.map(x => x.file).join(', ')); ok('older one', m.some(x => x.file === 'competent-client-1.14.13-mc1.21.11.jar') && m.length >= 5)
+		ok('updates', Array.isArray(await I('content_updates', { id: id2, kind: 'mod', world: null })))
+		ok('no launcher release yet', (await I('update_look')) === null)
+	} catch (e) { say('FAIL script ' + (e.stack || e) + ' ' + e) }
+	say('DONE')
+})()

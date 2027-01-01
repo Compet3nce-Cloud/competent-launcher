@@ -1,0 +1,64 @@
+/* Shapes and styles of buttons, and how things move. Only the kinds that are picked do anything, so the rest costs nothing. */
+html { --t: 1; --s: 1 }
+html[data-still] *, html[data-still] *::before, html[data-still] *::after { animation: none !important; transition: none !important }
+
+/* ---------- shapes ---------- */
+html[data-shape=sharp] { --r-button: 0px } html[data-shape=pill] { --r-button: 2em }
+html[data-shape=tab] .btn { border-radius: 9px 9px 0 0 } html[data-shape=leaf] .btn { border-radius: 1em 0 }
+html[data-shape=slanted] .btn:not(.square) { clip-path: polygon(.65em 0, 100% 0, calc(100% - .65em) 100%, 0 100%); border-radius: 0; padding-inline: 1.3em }
+html[data-shape=cut] .btn { clip-path: polygon(.5em 0, 100% 0, 100% calc(100% - .5em), calc(100% - .5em) 100%, 0 100%, 0 .5em); border-radius: 0 }
+
+/* ---------- styles ---------- */
+html:root[data-btn=outline] .btn:not(.bare) { background: none; box-shadow: inset 0 0 0 1.5px var(--scroll) } html:root[data-btn=outline] .btn:not(.bare):hover:not(:disabled) { box-shadow: inset 0 0 0 1.5px var(--accent) } html:root[data-btn=outline] .btn.accent { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent) }
+html:root[data-btn=minimal] .btn { background: none; box-shadow: none } html:root[data-btn=minimal] .btn.accent { color: var(--accent) } html:root[data-btn=minimal] .btn:hover:not(:disabled) { background: var(--hover) }
+html:root[data-btn=soft] .btn:not(.bare) { background: color-mix(in srgb, var(--accent) 17%, var(--button)) } html:root[data-btn=soft] .btn:not(.bare):hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 30%, var(--button)) } html:root[data-btn=soft] .btn.accent { background: color-mix(in srgb, var(--accent) 42%, var(--button)); color: var(--text) }
+html:root[data-btn=glass] .btn:not(.bare) { background: linear-gradient(#ffffff2e, #ffffff12); box-shadow: inset 0 0 0 1px #ffffff38, inset 0 1px #ffffff50 } html:root[data-btn=glass] .btn:not(.bare):hover:not(:disabled) { background: linear-gradient(#ffffff42, #ffffff20) } html:root[data-btn=glass] .btn.accent { background: linear-gradient(color-mix(in srgb, var(--accent) 75%, #fff), var(--accent)) }
+html:root[data-btn=underline] .btn:not(.bare) { background: none; border-radius: 0; box-shadow: inset 0 -2px var(--scroll) } html:root[data-btn=underline] .btn:not(.bare):hover:not(:disabled), html:root[data-btn=underline] .btn.accent { box-shadow: inset 0 -2px var(--accent) } html:root[data-btn=underline] .btn.accent { color: var(--accent) }
+html:root[data-btn=leftbar] .btn:not(.bare) { box-shadow: inset 3px 0 var(--scroll) } html:root[data-btn=leftbar] .btn:not(.bare):hover:not(:disabled) { box-shadow: inset 3px 0 var(--accent) } html:root[data-btn=leftbar] .btn.accent { background: var(--button); color: var(--text); box-shadow: inset 3px 0 var(--accent) }
+html:root[data-btn=raised] .btn:not(.bare) { box-shadow: inset 0 -3px #0006, inset 0 1px #ffffff2e; padding-bottom: .62em } html:root[data-btn=raised] .btn:not(.bare):active { box-shadow: inset 0 2px #0006; transform: translateY(1px) }
+html:root[data-btn=neon] .btn:not(.bare) { background: #0006; color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 .5em color-mix(in srgb, var(--accent) 45%, transparent) } html:root[data-btn=neon] .btn:not(.bare):hover:not(:disabled) { box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 1.1em var(--accent) }
+
+/* ---------- pages, dialogs ---------- */
+#page > * { animation: page calc(.16s * var(--t)) ease-out } @keyframes page { from { opacity: 0; transform: translateY(6px) } }
+.veil { animation: fade calc(.12s * var(--t)) } .dialog, .menu, .find-box { animation: pop calc(.14s * var(--t)) ease-out } .toast { animation: toast calc(.2s * var(--t)) ease-out }
+@keyframes fade { from { opacity: 0 } } @keyframes pop { from { opacity: 0; transform: scale(.97) translateY(5px) } } @keyframes toast { from { opacity: 0; transform: translateX(1.5em) } }
+.btn, .tile, .inst, .proj, .item, #nav button, .seg button { transition: background calc(.11s * var(--t)), color calc(.11s * var(--t)), box-shadow calc(.11s * var(--t)), transform calc(.14s * var(--t)), filter calc(.11s * var(--t)) }
+
+/* ---------- under the mouse: buttons and cards ---------- */
+html[data-hover=glow] .mv:hover:not(:disabled) { box-shadow: 0 0 calc(1em * var(--s)) color-mix(in srgb, var(--accent) 70%, transparent), inset 0 0 0 1px var(--accent) }
+html[data-hover=grow] .mv:hover:not(:disabled) { transform: scale(calc(1 + .035 * var(--s))) }
+html[data-hover=lift] .mv:hover:not(:disabled) { transform: translateY(calc(-3px * var(--s))); box-shadow: 0 calc(5px * var(--s)) 14px #0007 }
+html[data-hover=pulse] .mv:hover:not(:disabled) { animation: pulse calc(.9s * var(--t)) ease-in-out infinite } @keyframes pulse { 50% { transform: scale(calc(1 + .03 * var(--s))) } }
+html[data-hover=shake] .mv:hover:not(:disabled) { animation: shake calc(.35s * var(--t)) } @keyframes shake { 20%, 60% { transform: translateX(calc(-3px * var(--s))) } 40%, 80% { transform: translateX(calc(3px * var(--s))) } }
+html:is([data-hover=shine], [data-idle=shine]) .mv { overflow: hidden }
+html[data-hover=shine] .mv::after, html[data-idle=shine] .btn.mv::after { content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; background: linear-gradient(100deg, transparent, rgb(255 255 255 / calc(.24 * var(--s))), transparent); pointer-events: none }
+html[data-hover=shine] .mv:hover::after { animation: shine calc(.6s * var(--t)) ease-out } html[data-idle=shine] .btn.mv::after { animation: shine calc(4s * var(--t)) ease-in-out infinite } @keyframes shine { 30%, 100% { left: 130% } }
+html[data-hover=shine] .mv:hover::after { animation-name: shine1 } @keyframes shine1 { to { left: 130% } }
+@property --turn { syntax: "<angle>"; inherits: false; initial-value: 0deg }
+html[data-hover=running] .mv:hover:not(:disabled)::after, html[data-idle=running] .btn.mv::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: calc(1.5px * var(--s)); background: conic-gradient(from var(--turn), transparent 70%, var(--accent) 92%, #fff); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: turn calc(1.6s * var(--t)) linear infinite; pointer-events: none } @keyframes turn { to { --turn: 360deg } }
+
+/* ---------- all the time: only buttons ---------- */
+html[data-idle=breathe] .btn.mv { animation: breathe calc(3.2s * var(--t)) ease-in-out infinite } @keyframes breathe { 50% { transform: scale(calc(1 + .018 * var(--s))) } }
+html[data-idle=float] .btn.mv { animation: float calc(3.2s * var(--t)) ease-in-out infinite } html[data-idle=float] .btn.mv:nth-child(even) { animation-delay: -1.6s } @keyframes float { 50% { transform: translateY(calc(-2px * var(--s))) } }
+
+/* ---------- pressed ---------- */
+html[data-press=push] .mv:active:not(:disabled) { transform: scale(calc(1 - .05 * var(--s))) }
+.fx-bounce { animation: bounce calc(.42s * var(--t)) ease-out !important } @keyframes bounce { 25% { transform: scale(calc(1 - .07 * var(--s))) } 55% { transform: scale(calc(1 + .05 * var(--s))) } 80% { transform: scale(.99) } }
+.fx-flash { animation: flash calc(.35s * var(--t)) ease-out !important } @keyframes flash { from { filter: brightness(calc(1 + 1.1 * var(--s))) } }
+.fx { position: fixed; pointer-events: none; z-index: 95; overflow: hidden }
+.fx.ripple i { position: absolute; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: rgb(255 255 255 / .35); animation: ripple calc(.55s * var(--t)) ease-out forwards } @keyframes ripple { to { transform: scale(var(--big)); opacity: 0 } }
+.fx.wave { overflow: visible; border: 2px solid var(--accent); animation: wave calc(.5s * var(--t)) ease-out forwards } @keyframes wave { to { transform: scale(calc(1 + .12 * var(--s)), calc(1 + .45 * var(--s))); opacity: 0 } }
+.fx.sparks { overflow: visible } .fx.sparks i { position: absolute; width: 4px; height: 4px; border-radius: 1px; background: var(--accent); animation: spark calc(.55s * var(--t)) ease-out forwards } @keyframes spark { to { transform: translate(var(--x), var(--y)) scale(.2); opacity: 0 } }
+
+/* ---------- switches ---------- */
+html[data-flip=none] .sw, html[data-flip=none] .sw i { transition: none }
+html[data-flip=bounce] .sw i { transition-timing-function: cubic-bezier(.3, 1.9, .6, .9); transition-duration: calc(.32s * var(--t)) }
+html[data-flip=spring] .sw i { transition-timing-function: cubic-bezier(.2, 2.6, .5, .7); transition-duration: calc(.5s * var(--t)) }
+html[data-flip=stretch] .sw:active i { width: 1.45em } html[data-flip=stretch] .sw.on:active i { transform: translateX(.75em) }
+html[data-flip=fade] .sw i { transition: none; animation: fadein calc(.28s * var(--t)) } html[data-flip=fade] .sw.on i { animation-name: fadein2 } @keyframes fadein { from { opacity: 0 } } @keyframes fadein2 { from { opacity: 0 } }
+html[data-flip=drop] .sw i { animation: drop calc(.3s * var(--t)) ease-in; transition: none } html[data-flip=drop] .sw.on i { animation-name: drop2 } @keyframes drop { from { top: -1em; opacity: 0 } } @keyframes drop2 { from { top: -1em; opacity: 0 } }
+html[data-flip=wave] .sw { overflow: hidden } html[data-flip=wave] .sw::after { content: ""; position: absolute; inset: 0; border-radius: inherit; animation: swwave calc(.4s * var(--t)) ease-out } html[data-flip=wave] .sw.on::after { animation-name: swwave2 } @keyframes swwave { from { box-shadow: inset 0 0 0 1em #ffffff80 } } @keyframes swwave2 { from { box-shadow: inset 0 0 0 1em #ffffff80 } }
+
+/* ---------- colours that move ---------- */
+html[data-accentmove] { animation: accent var(--accent-time) steps(40) infinite }
+@media (prefers-reduced-motion: reduce) { html[data-idle] .btn.mv { animation: none } }
