@@ -183,11 +183,16 @@ pub fn screenshots(game: &Path) -> Vec<Value> {
 
 /// A small copy of a picture, made once.
 pub fn small(path: &Path, width: u32) -> Result<PathBuf> {
-    let to = paths::cache().join("small").join(format!("{}.jpg", util::sha1(format!("{}|{}|{width}", path.display(), util::mtime(path)).as_bytes())));
+    let to = paths::cache().join("small").join(format!("{}.jpg", util::sha1(format!("{}|{}|{width}|2", path.display(), util::mtime(path)).as_bytes())));
     if !to.is_file() {
         let i = image::open(path).with_context(|| format!("{} can't be read", path.display()))?;
         let i = if i.width() > width { i.thumbnail(width, width * 4) } else { i };
         let mut b = std::io::Cursor::new(vec![]);
+        // a jpg has no see-through parts: they become black, whatever colour is under them
+        let i = if i.color().has_alpha() {
+            let a = i.to_rgba8();
+            image::DynamicImage::ImageRgb8(image::RgbImage::from_fn(a.width(), a.height(), |x, y| { let p = a.get_pixel(x, y).0; image::Rgb([0, 1, 2].map(|c| (p[c] as u16 * p[3] as u16 / 255) as u8)) }))
+        } else { i };
         i.to_rgb8().write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(&mut b, 84))?;
         util::write(&to, b.get_ref())?;
     }

@@ -28,7 +28,8 @@ function box(x, y, z, w, hh, d, uv) {
 }
 /** Where the sides of a box of a skin are in its picture. */
 function unfold(u, v, w, hh, d) {
-	const r = (a, b, c, e) => [a / 64, b / 64, c / 64, e / 64]
+	// a little inside, so that no neighbouring pixel shows at the edges
+	const q = .04, r = (a, b, c, e) => [(a + q) / 64, (b + q) / 64, (c - q) / 64, (e - q) / 64]
 	return { right: r(u, v + d, u + d, v + d + hh), front: r(u + d, v + d, u + d + w, v + d + hh), left: r(u + d + w, v + d, u + 2 * d + w, v + d + hh), back: r(u + 2 * d + w, v + d, u + 2 * d + 2 * w, v + d + hh), top: r(u + d, v, u + d + w, v + d), bottom: r(u + d + w, v, u + d + 2 * w, v + d) }
 }
 
@@ -58,9 +59,24 @@ export class Doll {
 		this.yaw = .5
 		this.pitch = .1
 		this.still = still
+		this.pics = {}
+		this.slim = false
+		if (!this.begin()) return
+		// the graphics card may drop it, as when a game starts: then it is made again
+		canvas.addEventListener('webglcontextlost', e => { if (!this.over) { e.preventDefault(); this.g = null } })
+		canvas.addEventListener('webglcontextrestored', () => { if (!this.over && this.begin()) { for (const [n, [i, s]] of Object.entries(this.pics)) this.put(n, i, s); this.draw() } })
+		let x, y
+		canvas.addEventListener('pointerdown', e => { if (e.button) return; canvas.setPointerCapture(e.pointerId); x = e.clientX; y = e.clientY; this.goal = null; canvas.onpointermove = e => { this.yaw += (e.clientX - x) * .012; this.pitch = Math.max(-.7, Math.min(.8, this.pitch + (e.clientY - y) * .008)); x = e.clientX; y = e.clientY; this.draw() } })
+		for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => canvas.onpointermove = null)
+		new ResizeObserver(() => this.draw()).observe(canvas)
+		this.t0 = performance.now()
+		this.loop = setInterval(() => this.tick(), 33)
+	}
+	begin() {
+		this.parts = null
 		this.tex = {}
-		const g = this.g = canvas.getContext('webgl', { alpha: true, antialias: true, powerPreference: 'low-power', premultipliedAlpha: true })
-		if (!g) return
+		const g = this.g = this.c.getContext('webgl', { alpha: true, antialias: true, powerPreference: 'low-power', premultipliedAlpha: true })
+		if (!g) return false
 		const sh = (t, s) => { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); return x }
 		const p = this.p = g.createProgram()
 		g.attachShader(p, sh(g.VERTEX_SHADER, VS))
@@ -71,13 +87,8 @@ export class Doll {
 		g.enable(g.DEPTH_TEST)
 		g.enable(g.CULL_FACE)
 		g.cullFace(g.BACK)
-		this.shape(false)
-		let x, y
-		canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); x = e.clientX; y = e.clientY; this.goal = null; canvas.onpointermove = e => { this.yaw += (e.clientX - x) * .012; this.pitch = Math.max(-.7, Math.min(.8, this.pitch + (e.clientY - y) * .008)); x = e.clientX; y = e.clientY; this.draw() } })
-		for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => canvas.onpointermove = null)
-		new ResizeObserver(() => this.draw()).observe(canvas)
-		this.t0 = performance.now()
-		this.loop = setInterval(() => this.tick(), 33)
+		this.shape(this.slim)
+		return true
 	}
 	/** 30 times a second while it is seen, and not at all otherwise. */
 	tick() {
@@ -90,30 +101,33 @@ export class Doll {
 		}
 		if (!this.still || this.movie) this.draw()
 	}
-	end() { clearInterval(this.loop); this.g?.getExtension('WEBGL_lose_context')?.loseContext(); this.g = null }
+	end() { this.over = true; clearInterval(this.loop); this.g?.getExtension('WEBGL_lose_context')?.loseContext(); this.g = null }
 	/** Turns to its front or back. */
 	face(back) { const to = back ? Math.PI + .45 : .5, round = Math.PI * 2; this.goal = to + Math.round((this.yaw - to) / round) * round; if (this.still) { this.yaw = this.goal; this.goal = null; this.draw() } }
 
 	shape(slim) {
+		for (const p of Object.values(this.parts || {})) this.g.deleteBuffer(p[3])
 		const a = slim ? 3 : 4, ax = 4 + a / 2
 		const one = (w, hh, d, u, v, more, y = 0) => box(0, y, 0, w + more * 2, hh + more * 2, d + more * 2, unfold(u, v, w, hh, d))
 		const both = (w, hh, d, u, v, u2, v2, y, more) => [...one(w, hh, d, u, v, 0, y), ...one(w, hh, d, u2, v2, more, y)]
 		this.parts = {
 			head: [move(0, 24, 0), both(8, 8, 8, 0, 0, 32, 0, 4, .5)], body: [move(0, 18, 0), both(8, 12, 4, 16, 16, 16, 32, 0, .25)],
 			right: [move(-ax, 22, 0), both(a, 12, 4, 40, 16, 40, 32, -4, .25)], left: [move(ax, 22, 0), both(a, 12, 4, 32, 48, 48, 48, -4, .25)],
-			legR: [move(-2, 12, 0), both(4, 12, 4, 0, 16, 0, 32, -6, .24)], legL: [move(2, 12, 0), both(4, 12, 4, 16, 48, 0, 48, -6, .24)],
+			legR: [move(-2, 12, 0), both(4, 12, 4, 0, 16, 0, 32, -6, .24)], legL: [move(2, 12, 0), both(4, 12, 4, 16, 48, 0, 48, -6, .23)],
 		}
 		const all = [0, 0, 1, 1], edge = [0, 0, .02, 1]
 		this.parts.cape = [move(0, 24, -2.2), box(0, -8, -.5, 10, 16, 1, { front: [1, 0, 0, 1], back: all, right: edge, left: [.98, 0, 1, 1], top: [0, 0, 1, .02], bottom: [0, .98, 1, 1] }), 'cape']
 		const rim = [.5, .5, .5, .5]
 		const wood = { front: rim, back: rim, right: rim, left: rim, top: rim, bottom: rim }
-		this.parts.rim = [move(ax + .8, 13, 8.6), box(0, 0, 0, 12, 22, 1, wood), 'rim']
-		this.parts.shield = [move(ax + .8, 13, 8.6), box(0, 0, .03, 10, 20, 1, { ...wood, front: all, back: all }), 'shield']
+		// in the hand: the picture on both sides inside the rim, and the grip behind it
+		this.parts.rim = [move(ax, 13, 8.2), [...box(0, 0, 0, 12, 22, 1, wood), ...box(0, 0, -2.2, 2, 6, 3.4, wood)], 'rim']
+		this.parts.shield = [move(ax, 13, 8.2), box(0, 0, 0, 10, 20, 1.08, { ...wood, front: all, back: all }), 'shield']
 		const g = this.g
 		for (const p of Object.values(this.parts)) { p[3] = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, p[3]); g.bufferData(g.ARRAY_BUFFER, new Float32Array(p[1]), g.STATIC_DRAW); p[4] = p[1].length / 8; p[1] = null }
 	}
 	put(name, image, smooth) {
 		const g = this.g
+		if (image) this.pics[name] = [image, smooth]; else delete this.pics[name]
 		if (!g) return
 		if (!image) { if (this.tex[name]) g.deleteTexture(this.tex[name]); delete this.tex[name]; return }
 		const t = this.tex[name] ||= g.createTexture()
@@ -125,8 +139,8 @@ export class Doll {
 	async skin(url, slim) {
 		const w = this.wantS = {}
 		const i = await load(url)
-		if (w !== this.wantS || !this.g) return
-		if (slim !== this.slim) { this.shape(slim); this.slim = slim }
+		if (w !== this.wantS || this.over) return
+		if (slim !== this.slim) { this.slim = slim; if (this.g) this.shape(slim) }
 		this.put('skin', skin64(i))
 		this.draw()
 	}
@@ -135,7 +149,7 @@ export class Doll {
 		const want = this['want' + name] = {}
 		if (!url) { this.put(name, null); return this.draw() }
 		const i = await load(url)
-		if (want !== this['want' + name] || !this.g) return
+		if (want !== this['want' + name] || this.over) return
 		const c = document.createElement('canvas')
 		c.height = 256
 		c.width = Math.round(256 * ratio)
@@ -151,7 +165,7 @@ export class Doll {
 	draw() {
 		const g = this.g
 		if (!g || !this.parts) return
-		const d = Math.min(2, devicePixelRatio || 1), W = Math.round(this.c.clientWidth * d), H = Math.round(this.c.clientHeight * d)
+		const d = Math.max(2, devicePixelRatio || 1), W = Math.round(this.c.clientWidth * d), H = Math.round(this.c.clientHeight * d)
 		if (!W || !H) return
 		if (this.c.width !== W || this.c.height !== H) { this.c.width = W; this.c.height = H }
 		this.drawn = true

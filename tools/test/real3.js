@@ -6,13 +6,13 @@
 		const store = await import('/js/store.js'), app = await import('/js/app.js'), look = await import('/js/look.js')
 		const J = (c, a) => store.job(I(c, a))
 		ok('window', document.querySelectorAll('.inst').length === 2, document.getElementById('page').textContent.slice(0, 200))
-		await store.set({ onPlay: 'stay', welcomed: true }); document.querySelector('.dialog')?.remove(); document.querySelectorAll('#layers > *').forEach(x => x.remove())
+		await store.set({ whilePlaying: 'keep', welcomed: true }); document.querySelector('.dialog')?.remove(); document.querySelectorAll('#layers > *').forEach(x => x.remove())
 		const id = await J('inst_create', { plan: { name: 'Fresh', mc: '26.2', loader: 'fabric', client: true, take: [] } }); await store.loadInstances()
 		await store.setClient({ 'tps.enabled': 'true' }); await wait(2600)
 		// export
 		await J('inst_export', { id, to: '/tmp/cl-export.mrpack', take: ['mods', 'configs'] }); const px = await I('pack_info', { file: '/tmp/cl-export.mrpack' }); ok('export', px.files.length >= 1 && px.dependencies.minecraft === '26.2', px)
 		const u = await I('update_look'); ok('update found and checked', u?.ready && u.version === '9.0.1', u)
-		for (const p of [['instances'], ['instance', id, 'mod'], ['instance', id, 'logs'], ['instance', id, 'worlds'], ['instance', id, 'servers'], ['instance', id, 'client'], ['instance', id, 'settings'], ['discover', 'mod'], ['discover', 'modpack'], ['project', 'sodium', id], ['cosmetics', 'themes'], ['cosmetics', 'wardrobe'], ['media', 'screenshots'], ['media', 'replays'], ['settings', 'client'], ['settings', 'customization'], ['settings', 'game'], ['settings', 'general'], ['settings', 'saved']]) { app.go(...p); await wait(700); const t = document.getElementById('page').textContent; ok('page ' + p.join('/'), t.length > 30 && !/undefined|\[object|NaN/.test(t), t.slice(0, 300)) }
+		for (const p of [['instances'], ['instance', id, 'mod'], ['instance', id, 'logs'], ['instance', id, 'worlds'], ['instance', id, 'servers'], ['instance', id, 'client'], ['instance', id, 'settings'], ['discover', 'mod'], ['discover', 'modpack'], ['project', 'sodium', id], ['cosmetics', 'themes'], ['cosmetics', 'wardrobe'], ['media', 'screenshots'], ['media', 'replays'], ['settings', 'customization'], ['settings', 'game'], ['settings', 'general'], ['settings', 'saved']]) { app.go(...p); await wait(700); const t = document.getElementById('page').textContent; ok('page ' + p.join('/'), t.length > 30 && !/undefined|\[object|NaN/.test(t), t.slice(0, 300)) }
 
 		app.go('cosmetics', 'themes'); await wait(600)
 		const gone = await I('inst_delete', { id }); await store.loadInstances(); ok('deleted', gone && !store.instance(id))

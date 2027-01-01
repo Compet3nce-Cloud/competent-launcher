@@ -35,10 +35,27 @@ addEventListener('blur', flush)
 
 /** Settings of the client, which the instances share. */
 export const client = k => info.client[k]
-export async function setClient(change) {
-	await call('client_set', { change })
-	for (const [k, v] of Object.entries(change)) { if (v === null) delete info.client[k]; else info.client[k] = String(v) }
+const onTheWay = new Set()
+let line = Promise.resolve(), asked = 0
+const put = (to, change) => { for (const [k, v] of Object.entries(change)) { if (v === null) delete to[k]; else to[k] = String(v) } return to }
+/** Shows at once; saved one after the other, so that the last choice is the one that stays. */
+export function setClient(change) {
+	put(info.client, change)
+	onTheWay.add(change)
 	tell('client', change)
+	const saved = line.then(() => call('client_set', { change }))
+	line = saved.catch(() => {})
+	return saved.finally(() => onTheWay.delete(change)).catch(async e => { await readClient(); throw e })
+}
+/** What is saved, with the choices on top that are still being saved. Only the newest answer counts. */
+async function readClient() {
+	const n = ++asked, c = await call('client_get').catch(() => null)
+	if (!c || n !== asked) return
+	for (const w of onTheWay) put(c, w)
+	const old = info.client, diff = {}
+	for (const k of new Set([...Object.keys(old), ...Object.keys(c)])) if (old[k] !== c[k]) diff[k] = c[k] ?? null
+	info.client = c
+	if (Object.keys(diff).length) tell('client', diff)
 }
 
 // ---------- instances ----------
@@ -101,7 +118,7 @@ export async function start() {
 		listen('changed', async w => {
 			if (w === 'instances') loadInstances()
 			if (w === 'library') { const k = Object.keys(library); await Promise.all(k.map(x => items(x, true).catch(() => {}))); tell('library') }
-			if (w === 'saved') { info.client = await call('client_get').catch(() => info.client); tell('client', {}); tell('saved') }
+			if (w === 'saved') { await readClient(); tell('saved') }
 			if (w === 'content') tell('content')
 		}),
 		listen('note', n => toast(n.text, { bad: n.bad })),

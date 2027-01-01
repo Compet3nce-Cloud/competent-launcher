@@ -3,8 +3,9 @@ import { h, icon, btn, field, toggle, slider, segments, row, rows, title, empty,
 import * as store from '../store.js'
 import * as look from '../look.js'
 import * as theme from '../theme.js'
-import { edit, ONE } from '../editor.js'
+import { edit, ONE, RATIO } from '../editor.js'
 import { Doll, front, skinUrl } from '../skin3d.js'
+import { go } from '../app.js'
 
 export const page = (ctx, what) => what === 'wardrobe' ? wardrobe(ctx) : themes(ctx)
 
@@ -15,7 +16,11 @@ function tile(kind, it, on, pick, tall) {
 	const shot = h('div.shot')
 	const e = h('button.tile.p-card.mv', { type: 'button', class: (on ? 'on ' : '') + (tall ? 'tall' : ''), 'aria-pressed': String(on), onclick: pick, oncontextmenu: ev => { ev.preventDefault(); itemMenu(ev, kind, it) } }, shot, h('span.ell', it.name))
 	if (kind === 'skins') front(skinUrl(it), it.slim).then(c => { c.style.cssText = 'height:92%;image-rendering:pixelated'; shot.append(c) }).catch(() => shot.append(icon('user')))
-	else call('lib_thumb', { kind, id: it.id }).then(f => shot.prepend(picture(f, it))).catch(() => shot.append(icon('image')))
+	else {
+		// a small part of a big picture needs more of it than the small copy has
+		const near = tall && !it.video && it.crop && !it.crop.fit && it.crop.width < .5
+		call(near ? 'lib_still' : 'lib_thumb', { kind, id: it.id }).then(f => shot.prepend(tall ? cut(f, it) : picture(f, it))).catch(() => shot.append(icon('image')))
+	}
 	if (it.video) shot.append(h('span.mark', icon('film'), it.audio && icon('sound')))
 	if (!it.builtIn) { const b = btn({ icon: 'dots', kind: 'small bare', hint: 'More' }, ev => itemMenu(ev.currentTarget, kind, it)); b.style.cssText = 'position:absolute;left:.3em;top:.3em;background:#000A;color:#fff'; b.classList.add('over'); shot.append(b) }
 	return e
@@ -26,6 +31,30 @@ function picture(file, it) {
 	if (c?.fit) i.style.objectFit = 'contain'
 	else if (c && !(it.video && it.kind !== 'themes')) i.style.objectPosition = `${c.width < 1 ? c.x / (1 - c.width) * 100 : 50}% ${c.height < 1 ? c.y / (1 - c.height) * 100 : 50}%`
 	return i
+}
+/** For the wardrobe: exactly the part that was chosen, in the shape of a cape, shield or phone. (Videos are cut already.) */
+function cut(file, it) {
+	const i = h('img', { src: src(file, it.time) }), c = it.video ? null : it.crop
+	i.onerror = () => i.parentNode?.replaceWith(icon('image'))
+	i.style.cssText = c && !c.fit ? `width:${100 / c.width}%;height:${100 / c.height}%;left:${-c.x / c.width * 100}%;top:${-c.y / c.height * 100}%;object-fit:fill` : `object-fit:${c?.fit ? 'contain' : 'cover'}`
+	return h('div.cut', { style: { 'aspect-ratio': String(RATIO[it.kind]), background: '#000' } }, i)
+}
+/** Tiles that stay what they are: only what changed is made again, so nothing flickers and no click gets lost. */
+function shelf() {
+	const have = new Map()
+	return {
+		get(key, sig, on, make) {
+			let t = have.get(key)
+			if (!t || t.sig !== sig) have.set(key, t = { sig, e: make() })
+			t.e.classList.toggle('on', on)
+			t.e.setAttribute('aria-pressed', String(on))
+			return t.e
+		},
+		put(grid, list) {
+			list.forEach((e, i) => { if (grid.children[i] !== e) grid.insertBefore(e, grid.children[i] || null) })
+			while (grid.children.length > list.length) grid.lastChild.remove()
+		},
+	}
 }
 function itemMenu(at, kind, it) {
 	if (it.builtIn) return
@@ -59,16 +88,18 @@ let place = 'launcher'
 async function themes(ctx) {
 	call('lib_gather').catch(oops)
 	await store.items('themes')
-	const body = h('div')
+	const body = h('div'), kept = shelf()
+	let choose
 	const draw = () => {
 		const linked = store.get('themeLinked', true), on = linked ? pickedIn.launcher() : pickedIn[place]()
 		const pick = async id => { try { for (const p of linked ? Object.keys(PLACES) : [place]) await put(p, id) } catch (e) { oops(e) } draw() }
+		choose = pick
 		const list = store.known('themes')
 		// the options of what is picked: the launcher and the client keep their own, linked ones change together
 		const flag = k => linked || place === 'launcher' ? store.get(k, true) : store.client(k) !== 'false'
 		const both = async (k, v) => { if (linked || place === 'launcher') store.set({ [k]: v }); if (linked || place === 'client') await store.setClient({ [k]: String(v) }) }
 		fill(body, h('div.bar', !linked && segments(Object.entries(PLACES), place, v => { place = v; draw() }), h('span.grow'), h('span.dim', 'The same everywhere'), toggle(linked, async v => { store.set({ themeLinked: v }); if (v) await pick(pickedIn.launcher()); draw() }, { label: 'The same theme everywhere' })),
-			h('div.grid', { style: { '--min': '13em' } }, plain(linked ? 'None' : place === 'launcher' ? 'None' : 'Vanilla', 'x', on === 'vanilla', () => pick('vanilla')), list.map(t => tile('themes', t, on === t.id, () => pick(t.id))), adder('Add a theme', false, () => edit({ kind: 'themes', done: pick }))),
+			h('div.grid', { style: { '--min': '13em' } }, plain(linked ? 'None' : place === 'launcher' ? 'None' : 'Vanilla', 'x', on === 'vanilla', () => pick('vanilla')), list.map(t => kept.get(t.id, JSON.stringify(t), on === t.id, () => tile('themes', t, false, () => choose(t.id)))), adder('Add a theme', false, () => edit({ kind: 'themes', done: pick }))),
 			title('Options', 'sliders'), rows(
 				...place === 'vanilla' && !linked ? [] : [row('Animated', 'Videos play. Otherwise their first picture is shown.', toggle(flag('animateThemes'), v => both('animateThemes', v), { label: 'Animated' }))],
 				...linked || place === 'launcher' ? [row('Blur', 'Of the picture behind the launcher.', slider({ min: 0, max: 20, value: look.value('themeBlur'), unit: ' px', label: 'Blur', live: v => look.change({ themeBlur: v }) })), row('Darker', 'So that text is easy to read.', slider({ min: 0, max: 80, value: look.value('themeShade'), unit: '%', label: 'Darker', live: v => look.change({ themeShade: v }) }))] : [],
@@ -94,43 +125,86 @@ let side = 'client', part = 'capes'
 async function wardrobe(ctx) {
 	call('lib_gather').catch(oops)
 	await Promise.all(Object.keys(pretty).map(k => store.items(k)))
-	const canvas = h('canvas'), figure = h('div'), body = h('div')
-	const worn = k => side === 'client' ? store.client(CLIENT_KEY[k]) || '' : k === 'shields' ? store.get('vanilla.shield', '') : k === 'skins' ? store.get('vanilla.skin', '') : ''
-	const own = (k, v) => k === 'skins' ? v : v.startsWith('custom/') ? v.slice(7) : side === 'vanilla' ? v : ''
-	const item = k => store.known(k).find(i => i.id === own(k, worn(k)))
-	let doll, me = null
-	const dress = async () => {
-		const s = item('skins')
-		doll ||= new Doll(canvas, { still: !look.value('animations') })
-		if (!doll.g) return
-		const still = async i => i ? src(await call('lib_still', { kind: i.kind, id: i.id }), i.time) : null
-		const cape = worn('capes'), mine = side === 'vanilla' || !cape || cape === 'vanilla' ? me?.cape : null
-		const c = side === 'client' ? item('capes') : null, h1 = item('shields')
-		await Promise.all([doll.skin(s || !me?.skin ? skinUrl(s) : src(me.skin), !!(s || me)?.slim), c || !mine ? still(c).then(u => doll.cover('cape', u, c?.video ? null : c?.crop, 10 / 16)) : doll.cover('cape', src(mine), { x: 1 / 64, y: 1 / 32, width: 10 / 64, height: 16 / 32 }, 10 / 16, true), still(h1).then(u => doll.cover('shield', u, h1?.video ? null : h1?.crop, .5))]).catch(oops)
+	const canvas = h('canvas'), figure = h('div'), bar = h('div.bar'), grid = h('div.grid', { style: { '--min': '8.5em' } }), more = h('div'), body = h('div', bar, grid, more)
+	const kept = shelf()
+	let doll, me = null, asked = false
+	const custom = (k, v) => k === 'skins' ? v : v.startsWith('custom/') ? v.slice(7) : side === 'vanilla' ? v : ''
+	const raw = k => side === 'client' ? store.client(CLIENT_KEY[k]) || '' : k === 'shields' ? store.get('vanilla.shield', '') : k === 'skins' ? store.get('vanilla.skin', '') : ''
+	const find = (k, id) => id ? store.known(k).find(i => i.id === id) : undefined
+	const item = k => find(k, custom(k, raw(k)))
+	/** What is on. Something that was deleted is not: then it is the standard. */
+	const worn = k => { const v = raw(k), id = custom(k, v); return id && !find(k, id) ? '' : v }
+
+	// ---------- the figure ----------
+
+	/** What each part of the figure shows, or is about to. */
+	const shown = {}
+	const part3d = async (name, key, f) => {
+		if (shown[name] === key) return
+		shown[name] = key
+		// something else may have been picked while this one was looked up
+		try { await f(() => shown[name] === key) } catch (e) { if (shown[name] === key) { delete shown[name]; if (ctx.alive()) oops(e) } }
 	}
+	const cover = (name, ratio, i) => part3d(name, i ? `${i.id} ${i.time}` : '', async still => {
+		const u = i ? src(await call('lib_still', { kind: i.kind, id: i.id }), i.time) : null
+		if (still()) await doll.cover(name, u, i?.video ? null : i?.crop, ratio)
+	})
+	const dress = () => {
+		doll ||= new Doll(canvas, { still: !look.value('animations') })
+		if (doll.over) return
+		const s = item('skins'), cape = worn('capes'), c = side === 'client' ? item('capes') : null
+		// not somebody else first, while the account is looked up
+		if (s || asked) { const u = s || !me?.skin ? skinUrl(s) : src(me.skin), slim = !!(s || me)?.slim; part3d('skin', u + slim, () => doll.skin(u, slim)) }
+		const mine = !c && (side === 'vanilla' || !cape || cape === 'vanilla') ? me?.cape : null
+		if (mine) part3d('cape', mine, () => doll.cover('cape', src(mine), { x: 1 / 64, y: 1 / 32, width: 10 / 64, height: 16 / 32 }, 10 / 16, true)); else cover('cape', 10 / 16, c)
+		cover('shield', .5, item('shields'))
+	}
+
+	// ---------- what there is ----------
+
 	const put = async (k, v) => {
-		try {
-			if (side === 'client') await store.setClient({ [CLIENT_KEY[k]]: v === '' ? null : k === 'skins' || ['none', 'vanilla', 'essential'].includes(v) ? v : 'custom/' + v })
-			else { store.set({ ['vanilla.' + ONE[k]]: v || null }); if (k === 'shields') await applyVanilla() }
-		} catch (e) { oops(e) }
-		draw()
-		dress()
+		if (side === 'client') return store.setClient({ [CLIENT_KEY[k]]: v === '' ? null : k === 'skins' || ['none', 'vanilla', 'essential'].includes(v) ? v : 'custom/' + v }).catch(oops)
+		store.set({ ['vanilla.' + ONE[k]]: v || null })
+		update()
+		if (k === 'shields') await applyVanilla().catch(oops)
+	}
+	const drawBar = () => {
+		const kinds = side === 'client' ? ['capes', 'shields', 'skins', 'wallpapers'] : ['shields', 'skins']
+		if (!kinds.includes(part)) part = kinds[0]
+		fill(bar, segments([['client', 'Client'], ['vanilla', 'Vanilla']], side, v => { side = v; drawBar(); update(); doll?.face(part === 'capes') }), segments(kinds.map(x => [x, pretty[x]]), part, v => { part = v; draw(); doll?.face(v === 'capes') }))
 	}
 	// how the account looks, in the tile for it
 	const face = () => { const e = h('span', { style: { display: 'contents' } }, icon('user')); if (me?.skin) front(src(me.skin), me.slim).then(c => { c.style.cssText = 'height:92%;image-rendering:pixelated'; fill(e, c) }).catch(() => {}); return e }
 	const draw = () => {
-		const kinds = side === 'client' ? ['capes', 'shields', 'skins', 'wallpapers'] : ['shields', 'skins']
-		if (!kinds.includes(part)) part = kinds[0]
-		const k = part, now = worn(k), id = own(k, now), tall = true
-		const first = { capes: [plain('None', 'x', now === 'none', () => put(k, 'none'), tall), plain('Account', 'cape', !now || now === 'vanilla', () => put(k, 'vanilla'), tall), plain('Essential', 'cape', now === 'essential', () => put(k, 'essential'), tall, 'Only where the Essential mod is installed')],
-			shields: [plain('Minecraft’s', 'shield', !now, () => put(k, ''), tall)], skins: [plain('Account', face(), !now, () => put(k, ''), tall)], wallpapers: [plain('The original', 'phone', !now, () => put(k, ''), tall)] }[k]
-		fill(body, h('div.bar', segments([['client', 'Client'], ['vanilla', 'Vanilla']], side, v => { side = v; draw(); dress() }), segments(kinds.map(x => [x, pretty[x]]), part, v => { part = v; draw(); doll?.face(v === 'capes') })),
-			h('div.grid', { style: { '--min': '8.5em' } }, first, store.known(k).map(i => tile(k, i, i.id === id, () => put(k, i.id), tall)), adder('Add a ' + ONE[k], tall, () => add(k))),
-			h('p.dim', { style: { 'margin-top': '1em' } }, { capes: 'You and other players with the client see your cape.', shields: side === 'client' ? 'Your picture on your shield; the rim stays Minecraft’s.' : 'As a resource pack, in instances with “Vanilla theme and shield”.', skins: side === 'client' ? 'Worn in the client. Your account keeps its own skin.' : 'For your account, so that everybody sees it. Minecraft’s page opens, and the file is ready to be uploaded there.', wallpapers: 'The picture behind the phone in the client.' }[k]),
-			side === 'vanilla' && k === 'skins' && btn({ text: 'Use it on my account', icon: 'link', kind: 'accent', off: !item('skins') }, account))
+		const k = part, now = worn(k), id = custom(k, now)
+		const first = (v, name, ic, on, hint) => kept.get(`${k}:${v}`, typeof ic === 'string' ? '' : 'me ' + me?.skin, on, () => plain(name, typeof ic === 'string' ? ic : ic(), false, () => put(k, v), true, hint))
+		kept.put(grid, [
+			...{ capes: () => [first('none', 'None', 'x', now === 'none'), first('vanilla', 'Account', 'cape', !now || now === 'vanilla'), first('essential', 'Essential', 'cape', now === 'essential', 'Only where the Essential mod is installed')],
+				shields: () => [first('', 'Minecraft’s', 'shield', !now)], skins: () => [first('', 'Account', face, !now)], wallpapers: () => [first('', 'The original', 'phone', !now)] }[k](),
+			...store.known(k).map(i => kept.get(`${k}/${i.id}`, JSON.stringify(i), i.id === id, () => tile(k, i, false, () => put(k, i.id), true))),
+			kept.get(k + '+', '', false, () => adder('Add a ' + ONE[k], true, () => add(k))),
+		])
+		fill(more, h('p.dim', { style: { 'margin-top': '1em' } }, { capes: 'You and other players with the client see your cape.', shields: side === 'client' ? 'Your picture on your shield; the rim stays Minecraft’s.' : 'As a resource pack, in instances with “Vanilla theme and shield”.', skins: side === 'client' ? 'Worn in the client. Your account keeps its own skin.' : 'For your account, so that everybody sees it. Minecraft’s page opens, and the file is ready to be uploaded there.', wallpapers: 'The picture behind the phone in the client.' }[k]),
+			side === 'vanilla' && k === 'skins' && btn({ text: 'Use it on my account', icon: 'link', kind: 'accent', off: !item('skins') }, account), side === 'client' && apart())
 		const rowOf = (n, x) => h('div.kv', h('span', n), h('span.ell', x))
 		const name = k => item(k)?.name || { none: 'None', essential: 'Essential' }[worn(k)] || (k === 'shields' ? 'Minecraft’s' : k === 'skins' && me?.name || 'Account')
 		fill(figure, side === 'client' && rowOf('Cape', name('capes')), rowOf('Shield', name('shields')), rowOf('Skin', name('skins')), side === 'client' && rowOf('Wallpaper', item('wallpapers')?.name || 'The original'))
+	}
+	const update = () => { draw(); dress() }
+	/** Instances with the client that don't get what is picked here: it has to be said, or it looks broken. */
+	const apart = () => {
+		const l = store.instances.filter(i => i.client && !i.waiting && !i.missing && !(i.share?.client && i.share?.cosmetics))
+		if (!l.length) return null
+		const join = async i => {
+			// the first one brings its settings along; what is picked here stays picked
+			if (store.instances.some(x => x.share?.client && !x.waiting) || i.state === 'running') return go('instance', i.id, 'settings')
+			const picks = Object.fromEntries(Object.values(CLIENT_KEY).map(k => [k, store.client(k) ?? null]))
+			await call('inst_edit', { id: i.id, change: { share: { ...i.share, client: true, cosmetics: true }, savedFirst: false } })
+			await call('sync_now')
+			await store.setClient(picks)
+			toast(`${i.name} wears it from the next start`)
+		}
+		return h('div.rows', { style: { 'margin-top': '1em' } }, l.map(i => row('Not worn in ' + i.name, 'This instance does not share its client settings and wardrobe with the launcher.', btn({ text: 'Share them', icon: 'link' }, () => join(i)))))
 	}
 	const add = k => k === 'skins' ? addSkin() : edit({ kind: k, done: id => put(k, id) })
 	const addSkin = async f => {
@@ -154,13 +228,18 @@ async function wardrobe(ctx) {
 		const at = e.currentTarget, l = (await call('import_sources')).filter(s => ['Competent Launcher', 'Modrinth App'].includes(s.kind))
 		menu(at, l.map(s => ({ text: s.name, small: s.mc, do: async () => { const n = await call('import_cosmetics', { path: s.path }); toast(n ? `${many(n, 'new item')} came over` : 'There is nothing new in it') } })), { right: true, find: l.length > 8 })
 	}))
-	ctx.on('library', () => { draw(); dress() })
-	ctx.on('client', () => { draw(); dress() })
+	ctx.on('library', update)
+	ctx.on('client', update)
+	ctx.on('instances', draw)
 	ctx.drop = files => part === 'skins' ? addSkin(files[0]) : edit({ kind: part, file: files[0], done: id => put(part, id) })
 	ctx.dropText = 'Drop a file to add it'
 	ctx.later(() => doll?.end())
+	drawBar()
 	draw()
-	store.account().then(a => { if (a && ctx.alive()) { me = a; draw(); dress() } })
-	setTimeout(() => { if (ctx.alive()) { dress().then(() => doll?.face(part === 'capes')) } })
+	const known = a => { if (ctx.alive() && (!asked || a)) { asked = true; me = a; update() } }
+	store.account().then(known)
+	// without the internet it takes long: then the standard one until it is there
+	setTimeout(() => { if (!asked) known(null) }, 2500)
+	setTimeout(() => { if (ctx.alive()) { dress(); doll.face(part === 'capes') } })
 	return h('div.ward', body, h('div.doll.p-card', canvas, figure))
 }

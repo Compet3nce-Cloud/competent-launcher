@@ -99,8 +99,7 @@ async function client(ctx, get, body) {
 		const latest = await call('client_release', { mc: i.mc }).catch(() => null)
 		const newer = latest && latest.version !== i.client.version
 		fill(body, h('div.rows', row('Competent Client ' + i.client.version, newer ? `${latest.version} is out.` : latest ? 'This is the newest version.' : 'The newest version is not known right now.', newer && btn({ text: 'Update', icon: 'download', kind: 'accent', off: i.state === 'running' }, () => store.job(call('client_install', { id: i.id }))), btn({ text: 'What changed', icon: 'file', kind: 'bare' }, () => call('open_url', { url: `https://github.com/Compet3nce-Cloud/competent-client-${i.mc}/releases` })),
-			btn({ text: 'Remove', icon: 'trash', kind: 'danger', off: i.state === 'running' }, async () => { if (await ask('Remove the client?', 'The jar goes to the recycle bin. Your settings, themes and wardrobe stay.', 'Remove', true)) await call('client_remove', { id: i.id }) })),
-			row('Mods and options', 'Which mods of the client are on, for every instance that shares its settings.', btn({ text: 'Open', icon: 'sliders' }, () => go('settings', 'client')))))
+			btn({ text: 'Remove', icon: 'trash', kind: 'danger', off: i.state === 'running' }, async () => { if (await ask('Remove the client?', 'The jar goes to the recycle bin. Your settings, themes and wardrobe stay.', 'Remove', true)) await call('client_remove', { id: i.id }) }))))
 	}
 	ctx.on('instances', draw)
 	await draw()

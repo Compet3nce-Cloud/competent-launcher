@@ -6,7 +6,7 @@
 		const store = await import('/js/store.js'), app = await import('/js/app.js'), look = await import('/js/look.js')
 		const J = (c, a) => store.job(I(c, a))
 		ok('window', document.querySelectorAll('.inst').length === 2, document.getElementById('page').textContent.slice(0, 200))
-		await store.set({ onPlay: 'stay', welcomed: true }); document.querySelector('.dialog')?.remove(); document.querySelectorAll('#layers > *').forEach(x => x.remove())
+		await store.set({ whilePlaying: 'keep', welcomed: true }); document.querySelector('.dialog')?.remove(); document.querySelectorAll('#layers > *').forEach(x => x.remove())
 		const id = await J('inst_create', { plan: { name: 'Fresh', mc: '26.2', loader: 'fabric', client: true, take: [] } }); await store.loadInstances()
 		await store.setClient({ 'tps.enabled': 'true' }); await wait(2600)
 		// play

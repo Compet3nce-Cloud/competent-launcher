@@ -10,7 +10,7 @@ const NAV = [
 	['cosmetics', 'Cosmetics', 'shirt', [['themes', 'Themes', 'palette'], ['wardrobe', 'Wardrobe', 'shirt']]],
 	['instances', 'Instances', 'box', []],
 	['media', 'Media', 'image', [['replays', 'Replays', 'film'], ['screenshots', 'Screenshots', 'camera']]],
-	['settings', 'Settings', 'gear', [['client', 'Client', 'bolt'], ['customization', 'Customization', 'sliders'], ['game', 'Game', 'play'], ['general', 'General', 'gear'], ['saved', 'Saved settings', 'save']]],
+	['settings', 'Settings', 'gear', [['customization', 'Customization', 'sliders'], ['game', 'Game', 'play'], ['general', 'General', 'gear'], ['saved', 'Saved settings', 'save']]],
 ]
 const PAGES = { instances: () => import('./pages/instances.js'), instance: () => import('./pages/instance.js'), discover: () => import('./pages/discover.js'), project: () => import('./pages/project.js'), cosmetics: () => import('./pages/cosmetics.js'), media: () => import('./pages/media.js'), settings: () => import('./pages/settings.js') }
 
@@ -194,7 +194,7 @@ export function palette(start = '') {
 const SETTINGS = [
 	['Accent colour', 'Customization', 'settings', 'customization', 'colors'], ['Animations', 'Customization', 'settings', 'customization', 'motion'], ['Button shape and style', 'Customization', 'settings', 'customization', 'buttons'], ['Button sounds', 'Customization', 'settings', 'customization', 'sounds'],
 	['Font', 'Customization', 'settings', 'customization', 'text'], ['Layout', 'Customization', 'settings', 'customization', 'layout'], ['Pictures on parts', 'Customization', 'settings', 'customization', 'parts'], ['Switches', 'Customization', 'settings', 'customization', 'switches'],
-	['Client mods', 'Client', 'settings', 'client'], ['Modrinth App', 'Game', 'settings', 'game'], ['Close to the tray', 'General', 'settings', 'general'], ['Controls', 'General', 'settings', 'general'], ['Updates', 'General', 'settings', 'general'],
+	['Modrinth App', 'Game', 'settings', 'game'], ['Close to the tray', 'General', 'settings', 'general'], ['Controls', 'General', 'settings', 'general'], ['Updates', 'General', 'settings', 'general'],
 ]
 
 // ---------- keys ----------

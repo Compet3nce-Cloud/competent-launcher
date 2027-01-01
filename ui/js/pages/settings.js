@@ -1,4 +1,4 @@
-// Settings: the client's mods, how the launcher looks, the game, keys and updates, what is saved.
+// Settings: how the launcher looks, the game, keys and updates, what is saved.
 import { h, icon, btn, field, toggle, slider, segments, choose, row, rows, title, empty, wait, fill, call, menu, ask, askText, toast, oops, size, when, ago, many, dialog } from '../ui.js'
 import * as store from '../store.js'
 import * as look from '../look.js'
@@ -6,30 +6,8 @@ import * as sound from '../sound.js'
 import { go, swap, KEYS, keyOf, keyName } from '../app.js'
 import { swatch } from '../color.js'
 import { edit } from '../editor.js'
-import clientMods from '../clientmods.js'
 
-export const page = (ctx, what, sub) => ({ client, customization, game, general, saved })[what](ctx, sub)
-
-// ---------- the client ----------
-
-const STANDARD_ON = ['fps', 'chat']
-function client(ctx) {
-	let word = '', show = 'all'
-	const body = h('div'), list = h('div')
-	const shares = () => store.instances.filter(i => i.share?.client && !i.waiting)
-	const on = m => { const v = store.client(m.id + '.enabled'); return v === undefined ? STANDARD_ON.includes(m.id) && store.client('mods.startOff') !== 'true' : v === 'true' }
-	const draw = () => {
-		const w = word.toLowerCase(), l = clientMods.filter(m => (!w || (m.name + ' ' + m.desc).toLowerCase().includes(w)) && (show === 'all' || on(m) === (show === 'on')))
-		fill(list, l.length ? [...new Set(l.map(m => m.group))].sort().map(g => [title(g), h('div.grid', { style: { '--min': '21em', gap: '5px' } }, l.filter(m => m.group === g).map(m => row(m.name, m.desc, toggle(on(m), v => store.setClient(v ? { [m.id + '.enabled']: 'true', [m.id + '.shown']: 'true' } : { [m.id + '.enabled']: 'false' }), { label: m.name }))))]) : empty('search', 'Nothing with this name.'))
-	}
-	ctx.head('Client', ['Settings'])
-	ctx.on('client', c => { if (!Object.keys(c).length) draw() })
-	const n = shares().length
-	fill(body, h('p.dim', { style: { 'margin-bottom': '.9em' } }, n ? `The mods of Competent Client, for ${n === 1 ? shares()[0].name : many(n, 'instance')} sharing these settings. A game that is running takes them over the next time it starts. What each mod can do is set in the client.` : 'The mods of Competent Client. No instance shares these settings yet: turn it on in the Settings tab of an instance.'),
-		h('div.bar', h('div.grow', field({ icon: 'search', placeholder: 'Search the client’s mods', live: v => { word = v; draw() } })), segments([['all', 'All'], ['off', 'Off'], ['on', 'On']], 'all', v => { show = v; draw() })), list)
-	draw()
-	return body
-}
+export const page = (ctx, what, sub) => ({ customization, game, general, saved })[what](ctx, sub)
 
 // ---------- how the launcher looks ----------
 
@@ -125,7 +103,7 @@ function game(ctx) {
 			flag('modrinthHidden', 'Keep it in the background', 'It starts your game without showing its window.'),
 			row('Folder of its data', store.get('modrinthFolder', '') || 'Found by itself.', store.get('modrinthFolder', '') && btn({ icon: 'undo', hint: 'Find it by itself' }, () => { store.set({ modrinthFolder: null }); store.flush().then(store.loadInstances); draw() }), btn({ text: 'Another one', icon: 'folder', kind: 'bare' }, async () => { const [f] = await call('pick', { kind: 'folder', title: 'The folder with app.db' }); if (f) { store.set({ modrinthFolder: f }); await store.flush(); store.loadInstances(); draw() } }))),
 		title('While playing', 'play'), rows(
-			row('When a game starts', 'In the tray the launcher needs almost nothing of the computer.', segments([['keep', 'Stay'], ['minimize', 'Minimize'], ['tray', 'To the tray']], store.get('onPlay', 'tray'), v => store.set({ onPlay: v }))), flag('comeBack', 'Come back after the game', 'The window opens again, without getting in front.')))
+			row('When a game starts', 'In the tray the launcher needs almost nothing of the computer.', segments([['keep', 'Stay open'], ['minimize', 'Minimize'], ['tray', 'To the tray']], store.get('whilePlaying', 'keep'), v => { store.set({ whilePlaying: v }); draw() })), store.get('whilePlaying', 'keep') === 'tray' && flag('comeBack', 'Come back after the game', 'The window opens again, without getting in front.')))
 	ctx.head('Game', ['Settings'])
 	draw()
 	return body

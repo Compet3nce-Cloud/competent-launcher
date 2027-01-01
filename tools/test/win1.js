@@ -36,10 +36,10 @@
 		app.go('instance', id, 'mod'); await wait(1200); await shot('mods'); app.go('settings', 'customization'); await wait(800); await shot('customization'); app.go('instances'); await wait(600); [...document.querySelectorAll('#bar .btn')].find(b => b.textContent === 'New instance').click(); await wait(900); await shot('new instance'); document.querySelectorAll('#layers > *').forEach(x => x.remove())
 	})
 	await part('play', async () => {
-		await store.set({ onPlay: 'keep' }); await store.flush(); await J('inst_play', { id, world: null, server: null }); let s, seen = false; for (let i = 0; i < 60; i++) { await wait(500); s = (await I('inst_state', { id })).state; if (s === 'running') seen = true; else if (seen) break } ok('ran and ended', seen && !s); await wait(2500); ok('changes in the game are saved', (await I('client_get'))['zoom.enabled'] === 'true')
+		await store.set({ whilePlaying: 'keep' }); await store.flush(); await J('inst_play', { id, world: null, server: null }); let s, seen = false; for (let i = 0; i < 60; i++) { await wait(500); s = (await I('inst_state', { id })).state; if (s === 'running') seen = true; else if (seen) break } ok('ran and ended', seen && !s); await wait(2500); ok('changes in the game are saved', (await I('client_get'))['zoom.enabled'] === 'true')
 		ok('token hidden', !/secret123/.test(await I('log_read', { id, file: 'logs/latest.log' })))
 	})
 	await part('delete', async () => { const o = store.instances.find(i => i.name === 'Old Vanilla').id; await I('inst_delete', { id: o }); await store.loadInstances(); ok('deleted', !store.instance(o)) })
 	await part('idle', async () => { await store.set({ theme: null }); await wait(1500); await measure('no theme') })
-	await part('tray', async () => { await store.set({ onPlay: 'tray', theme }); await store.flush(); await say('TRAY'); await J('inst_play', { id, world: null, server: null }); await wait(60000); ok('the window went to the tray', false) })
+	await part('tray', async () => { await store.set({ whilePlaying: 'tray', theme }); await store.flush(); await say('TRAY'); await J('inst_play', { id, world: null, server: null }); await wait(60000); ok('the window went to the tray', false) })
 })()

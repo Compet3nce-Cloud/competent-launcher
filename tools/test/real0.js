@@ -6,7 +6,7 @@
 	try {
 		const store = await import('/js/store.js'), app = await import('/js/app.js')
 		const ids = async kind => (await I('lib_list', { kind })).map(x => x.id)
-		document.querySelector('.veil')?.remove(); store.set({ welcomed: true, onPlay: 'keep' }); await store.flush()
+		document.querySelector('.veil')?.remove(); store.set({ welcomed: true, whilePlaying: 'keep' }); await store.flush()
 		await wait(1200)
 		const mine = store.instances.find(i => i.name === 'My Client'); ok('shares nothing', !Object.values(mine.share).some(x => x), mine.share)
 		ok('theme and cape are here', (await ids('themes')).includes('dusk') && (await ids('capes')).includes('ruby'), [await ids('themes'), await ids('capes')])

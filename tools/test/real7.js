@@ -6,7 +6,7 @@
 		const store = await import('/js/store.js'), app = await import('/js/app.js'), look = await import('/js/look.js')
 		const J = (c, a) => store.job(I(c, a))
 		ok('window', document.querySelectorAll('.inst').length === 2, document.getElementById('page').textContent.slice(0, 200))
-		await store.set({ onPlay: 'keep', welcomed: true }); document.querySelectorAll('#layers > *').forEach(x => x.remove())
+		await store.set({ whilePlaying: 'keep', welcomed: true }); document.querySelectorAll('#layers > *').forEach(x => x.remove())
 		const at = Date.now(), t = n => say('     ' + n + ' ' + ((Date.now() - at) / 1000).toFixed(1) + ' s')
 		const vs = await I('client_versions'); ok('client versions', vs.includes('26.2') && vs.includes('1.21.11'), vs)
 		const id = await J('inst_create', { plan: { name: 'Real', mc: '26.2', loader: 'fabric', client: true, faster: true, take: [] } }); t('made'); await store.loadInstances(); let n = store.instance(id)

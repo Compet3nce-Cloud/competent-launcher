@@ -7,7 +7,6 @@ export default async ({ go, shot, click, page, wait }) => {
 	await go('settings', 'customization', 'parts'); await shot('a5')
 	await go('settings', 'customization', 'buttons'); await shot('a6')
 	await go('settings', 'general'); await shot('a7')
-	await go('settings', 'client'); await shot('a8')
 	await go('instances')
 	for (const [n, l] of [['b1', { menuLayout: 'dock', instances: 'banners' }], ['b2', { menuLayout: 'top_bar', instances: 'tiles', menuButtonStyle: 'outline', menuButtonShape: 'pill' }], ['b3', { menuLayout: 'rail', instances: 'table', menuButtonStyle: 'raised', menuButtonShape: 'cut' }], ['b4', { menuLayout: 'islands', instances: 'glass', menuButtonStyle: 'neon', menuButtonShape: 'rounded' }], ['b5', { menuLayout: 'full_screen', instances: 'list', menuButtonStyle: 'soft', font: 'exo2' }]]) { await look(l); await wait(500); await shot(n) }
 	await look({ menuLayout: 'sidebar', instances: 'grid', menuButtonStyle: 'filled', font: 'pixel' })

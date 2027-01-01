@@ -72,7 +72,7 @@ fn remember(w: &tauri::WebviewWindow) {
 pub fn game_started() {
     let Some(app) = task::APP.get() else { return };
     let Some(w) = app.get_webview_window("main") else { return };
-    match settings::text("onPlay", "tray").as_str() {
+    match settings::text("whilePlaying", "keep").as_str() {
         "tray" => { remember(&w); GONE_FOR_GAME.store(true, Ordering::Relaxed); let _ = w.destroy(); }
         "minimize" => { let _ = w.minimize(); }
         _ => {}
