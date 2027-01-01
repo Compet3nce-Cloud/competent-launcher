@@ -61,7 +61,7 @@ export function edit(o) {
 	const clean = () => { if (c.mode !== 'solid' && c.colors.length < 2) c.colors.push(c.colors[0] === 'FFFFFF' ? '4F8CFF' : 'FFFFFF') }
 
 	const modes = o.single ? null : segments(MODES.map(m => m.slice(0, 2)), c.mode, m => { c.mode = m; clean(); pick(m === 'solid' ? 0 : i); draw() }, { label: 'Kind' })
-	const what = h('span.dim'), state = h('span.dim'), stops = h('div.stops'), dots = h('div.presets'), view = h('div.view'), strip = h('div.strip'), speed = h('div')
+	const what = h('span.dim'), state = h('span.dim'), stops = h('div.stops'), dots = h('div.presets'), view = h('div.view'), strip = h('div.cstrip'), speed = h('div')
 	const sv = h('div.sv', { tabindex: 0, 'aria-label': 'Saturation and brightness' }, h('i.dot')), hue = h('div.hue', { tabindex: 0, 'aria-label': 'Hue' }, h('i.mark')), now = h('i.now')
 	const hex = field({ value: '', max: 9, label: 'Hex', live: t => { const x = parse(t); hex.classList.toggle('wrong', !x); if (x) { c.colors[i] = x; load(x); show() } } })
 	hex.input.addEventListener('blur', () => { hex.classList.remove('wrong'); show() })
