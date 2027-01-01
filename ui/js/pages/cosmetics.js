@@ -124,6 +124,8 @@ async function themes(ctx) {
 
 const CLIENT_KEY = { capes: 'capeChoice', shields: 'shields.shield', skins: 'wardrobe.skin', wallpapers: 'phone.picture' }
 let side = 'client', part = 'capes'
+/** The wardrobe opens with this kind. */
+export function openPart(k) { side = 'client'; part = k; go('cosmetics', 'wardrobe') }
 
 async function wardrobe(ctx) {
 	call('lib_gather').catch(oops)

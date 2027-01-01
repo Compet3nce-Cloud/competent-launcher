@@ -5,7 +5,8 @@
 	try {
 		const store = await import('/js/store.js'), app = await import('/js/app.js'), look = await import('/js/look.js')
 		const J = (c, a) => store.job(I(c, a))
-		ok('window', document.querySelectorAll('.inst').length === 2, document.getElementById('page').textContent.slice(0, 200))
+		for (let i = 0; i < 40 && !document.querySelector('.scene h1, .scene .which'); i++) await wait(100)
+		ok('window', store.instances.length === 2 && !!document.querySelector('.scene h1, .scene .which'), document.getElementById('page').textContent.slice(0, 200))
 		const P = '/home/user/uitest/pics/'
 		;[...document.querySelectorAll('.dialog button')].find(b => b.textContent === 'Bring it over').click(); await wait(3000)
 		const v = await J('video_open', { path: P + 'clip.mp4' }); ok('video read', v.width === 640 && v.height === 360 && v.sound && Math.abs(v.seconds - 6) < .2, v)

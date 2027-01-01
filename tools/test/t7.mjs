@@ -2,7 +2,8 @@
 export default async ({ go, shot, click, page, wait, bad }) => {
 	const ok = (n, c, x = '') => console.log(c ? 'ok  ' : 'FAIL', n, c ? '' : JSON.stringify(x)), text = () => page.evaluate(() => document.body.innerText), called = c => page.evaluate(c => MOCK.calls.filter(x => x[0] === c).length, c)
 	const emit = (e, p) => page.evaluate((e, p) => MOCK.emit(e, p), e, p)
-	ok('instances first', await page.evaluate(() => document.querySelector('#nav .top').textContent === 'Instances' && !!document.querySelector('.inst')))
+	ok('instances first', await page.evaluate(() => document.querySelector('#nav .top').textContent === 'Instances' && !!document.querySelector('.scene')))
+	await go('instances', 'all')
 	ok('the running one first', await page.evaluate(() => document.querySelector('.inst .name').textContent.trim() === 'PvP 1.21.11'), await page.evaluate(() => document.querySelector('.inst .name').textContent))
 	// (a game runs: nothing may start again by itself)
 	const U = { version: '1.1.0', ready: false, tries: 0, changes: [{ lines: ['Capes move', 'Fix the mods'] }] }
@@ -21,7 +22,7 @@ export default async ({ go, shot, click, page, wait, bad }) => {
 	ok('one video made', await called('lib_preview') === 1, await called('lib_preview'))
 	await click('Ruby'); await wait(500); await c.screenshot({ path: 'out/f3.png' }); ok('no video left on the figure', await page.evaluate(() => document.querySelectorAll('video.film').length === 1))
 	// fixer
-	await go('instances'); ok('videos let go', await page.evaluate(() => !document.querySelector('video.film')))
+	await go('instances', 'all'); ok('videos let go', await page.evaluate(() => !document.querySelector('video.film')))
 	await page.evaluate(() => { MOCK.bad = ['Iris needs Sodium 0.7.x, but 0.8.1 is there', 'Mod Menu needs cloth-config >=20, which is missing'] })
 	await click('Play'); await wait(500); ok('says what is wrong', /0\.7\.x/.test(await text()) && /Start anyway/.test(await text())); await shot('x1')
 	await click('Fix it'); await wait(700); ok('plan', /0\.8\.1 → 0\.7\.3/.test(await text()) && /turned off/.test(await text())); await shot('x2')

@@ -1,5 +1,5 @@
 import http from 'http'; import fs from 'fs'; import path from 'path'; import pup from 'puppeteer-core'
-const UI = '/home/user/launcher/ui', T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.jpg': 'image/jpeg' }
+const UI = '/home/user/launcher/ui', T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.jpg': 'image/jpeg', '.webp': 'image/webp' }
 const csp = JSON.parse(fs.readFileSync('/home/user/launcher/src-tauri/tauri.conf.json')).app.security.csp
 const srv = http.createServer((q, r) => { const p = decodeURIComponent(q.url.split('?')[0]); let f = path.join(p.startsWith('/pics/') ? '/home/user/uitest' : UI, p === '/' ? 'index.html' : p); if (!fs.existsSync(f)) { r.writeHead(404); return r.end() } r.writeHead(200, { 'content-type': T[path.extname(f)] || 'application/octet-stream', 'content-security-policy': csp }); fs.createReadStream(f).pipe(r) }).listen(0)
 const url = `http://127.0.0.1:${srv.address().port}/`
@@ -9,6 +9,7 @@ await page.setViewport({ width: +(process.env.W || 1180), height: +(process.env.
 const bad = []
 page.on('pageerror', e => bad.push('error: ' + e.message)); page.on('console', m => { if (['error', 'warn'].includes(m.type())) bad.push(m.type() + ': ' + m.text()) })
 await page.evaluateOnNewDocument(fs.readFileSync('/home/user/uitest/mock.js', 'utf8'))
+if (process.env.JS) await page.evaluateOnNewDocument(process.env.JS)
 if (process.env.SET) await page.evaluateOnNewDocument(`Object.assign(MOCK.settings, ${process.env.SET})`)
 await page.bringToFront()
 await page.goto(url)

@@ -3,9 +3,10 @@ import { h, icon, btn, call, listen, fill, menu, dialog, field, toast, oops, src
 import * as store from './store.js'
 import * as look from './look.js'
 import * as theme from './theme.js'
-import { startGame, create, stateOf } from './play.js'
+import { startGame, create, instanceMenu } from './play.js'
 import { misfit } from './fix.js'
 import * as update from './update.js'
+import { face, backdrop } from './art.js'
 
 /** The sections: the instances, then the others A to Z: [id, name, icon, [[id, name, icon]]] */
 const NAV = [
@@ -14,7 +15,7 @@ const NAV = [
 	['media', 'Media', 'image', [['replays', 'Replays', 'film'], ['screenshots', 'Screenshots', 'camera']]],
 	['settings', 'Settings', 'gear', [['customization', 'Customization', 'sliders'], ['game', 'Game', 'play'], ['general', 'General', 'gear'], ['saved', 'Saved settings', 'save']]],
 ]
-const PAGES = { instances: () => import('./pages/instances.js'), instance: () => import('./pages/instance.js'), discover: () => import('./pages/discover.js'), project: () => import('./pages/project.js'), cosmetics: () => import('./pages/cosmetics.js'), media: () => import('./pages/media.js'), settings: () => import('./pages/settings.js') }
+const PAGES = { instances: () => import('./pages/home.js'), instance: () => import('./pages/instance.js'), discover: () => import('./pages/discover.js'), project: () => import('./pages/project.js'), cosmetics: () => import('./pages/cosmetics.js'), media: () => import('./pages/media.js'), settings: () => import('./pages/settings.js') }
 
 const $ = id => document.getElementById(id)
 const bar = $('bar'), page = $('page'), side = $('side')
@@ -61,10 +62,23 @@ async function open(to, quiet) {
 		if (ctx !== me) return
 		const el = await m.page(me, ...to.slice(1))
 		if (ctx !== me) return
+		await place(to)
+		if (ctx !== me) return
 		fill(page, tabs(), el)
+		me.shown?.()
 		page.scrollTop = quiet && same(from?.slice(0, 2), to.slice(0, 2)) ? keep.get(from.join('/')) || 0 : keep.get(to.join('/')) || 0
 	} catch (e) { if (ctx === me) { console.error(e); fill(page, h('div.empty', icon('warn'), h('p', String(e?.message || e)), btn({ text: 'Try again', icon: 'refresh' }, reload))) } }
 	arrows()
+}
+
+/** The start page of the layout fills the window; every other page has its title above it. In the layout Mini the window itself is small there. */
+const isHome = to => to[0] === 'instances' && !to[1]
+let small = false
+async function place(to) {
+	const home = isHome(to), mini = home && look.value('menuLayout') === 'mini'
+	if (mini !== small) { small = mini; const k = parseFloat(getComputedStyle(document.documentElement).fontSize); await call('window_mini', { on: mini, w: 25 * k, h: 37 * k }).catch(oops) }
+	document.body.classList.toggle('home', home)
+	if (!home) backdrop(null)
 }
 
 // ---------- the bar ----------
@@ -77,42 +91,24 @@ addEventListener('mouseup', e => { if (e.button === 3) back(); if (e.button === 
 
 // ---------- navigation ----------
 
-const navBox = h('nav', { id: 'nav', 'aria-label': 'Sections' }), foot = h('div.foot')
-let shown = ''
+const navBox = h('nav', { id: 'nav', 'aria-label': 'Sections' }), faces = h('div', { id: 'faces' }), foot = h('div.foot')
 function nav() {
-	const section = { instance: 'instances', project: 'instances', discover: 'instances' }[here[0]] || here[0]
-	const folded = store.get('folded', [])
-	const out = []
-	for (const [id, name, ic, subs] of NAV) {
-		const open = subs.length && !folded.includes(id)
-		out.push(h('button.top', { type: 'button', class: (section === id && (subs.length || here[0] === id || !['sidebar', 'islands'].includes(look.value('menuLayout')) || !store.instance(here[1])?.favorite) ? 'on ' : '') + (subs.length ? open ? 'open' : '' : 'alone'), hint: ['rail', 'dock'].includes(look.value('menuLayout')) ? name : null, onclick: () => {
-			if (!subs.length) return go(id)
-			const flat = !['sidebar', 'islands'].includes(look.value('menuLayout'))
-			if (flat || (folded.includes(id) && section !== id)) { store.set({ folded: folded.filter(x => x !== id) }); return go(id) }
-			store.set({ folded: open ? [...folded, id] : folded.filter(x => x !== id) })
-			nav()
-		} }, icon(ic), h('span', name)))
-		if (open) for (const [s, text, i] of subs) out.push(h('button.sub', { type: 'button', class: here[0] === id && here[1] === s ? 'on' : '', onclick: () => go(id, s) }, icon(i), h('span', text)))
-		// the favourites are one click away
-		if (id === 'instances') for (const i of store.instances.filter(i => i.favorite).slice(0, 8)) out.push(h('button.sub', { type: 'button', class: here[0] === 'instance' && here[1] === i.id ? 'on' : '', onclick: () => go('instance', i.id) }, i.icon ? h('img', { src: src(i.icon, i.iconTime) }) : icon('star'), h('span', i.name), i.state === 'running' ? h('span.n.good', '●') : null))
-	}
-	const top = navBox.scrollTop
-	fill(navBox, out)
-	navBox.scrollTop = top
-	const on = [...navBox.querySelectorAll('.on')].pop(), at = here.join('/')
-	if (!on || at === shown) return
-	shown = at
-	// from the top when it can be seen there, otherwise just far enough
-	const end = on.offsetTop - navBox.offsetTop + on.offsetHeight
-	navBox.scrollTop = end < navBox.clientHeight ? 0 : Math.max(top, end - navBox.clientHeight + 6)
+	const section = { instance: 'instances', project: 'instances', discover: 'instances' }[here[0]] || here[0], l = look.value('menuLayout')
+	fill(navBox, NAV.map(([id, name, ic]) => h('button.top', { type: 'button', class: (section === id ? 'on ' : '') + 'to-' + id, hint: name, 'aria-label': name, 'aria-current': section === id ? 'page' : null, onclick: () => go(id) }, icon(ic), h('span', name))))
+	// in the layout Stage the instances themselves are the navigation
+	faces.hidden = l !== 'stage'
+	if (l !== 'stage') return fill(faces)
+	const top = faces.scrollTop, now = here[0] === 'instance' ? here[1] : section === 'instances' ? store.chosen()?.id : null
+	fill(faces, store.recent().map(i => h('button', { type: 'button', hint: i.name, 'aria-label': i.name, class: (i.id === now ? 'on ' : '') + (i.state === 'running' ? 'run' : ''), onclick: () => { store.choose(i.id); go('instances') }, oncontextmenu: e => { e.preventDefault(); instanceMenu(e, i) } }, face(i))))
+	faces.scrollTop = top
 }
-/** In layouts without subpages in the navigation they stand above the page. */
+/** The pages of a section stand above the page. */
 function tabs() {
 	const n = NAV.find(n => n[0] === here[0])
 	if (!n || n[3].length < 2) return null
 	return h('div.tabs.nav', h('div.seg.p-field', n[3].map(([id, name, ic]) => h('button', { type: 'button', class: here[1] === id ? 'on' : '', onclick: () => go(n[0], id) }, icon(ic), name))))
 }
-side.append(h('div.logo', { 'data-tauri-drag-region': '' }, h('img', { src: 'img/logo.png', alt: 'Competent Launcher' })), h('button.find.p-field', { type: 'button', onclick: () => palette() }, icon('search'), h('span', '\u00a0Search…'), h('kbd', 'Ctrl K')), navBox, foot)
+side.append(h('div.logo', { 'data-tauri-drag-region': '' }, h('img', { src: 'img/logo.png', alt: 'Competent Launcher' })), h('button.find.p-field', { type: 'button', hint: 'Search', 'aria-label': 'Search', onclick: () => palette() }, icon('search'), h('span', '\u00a0Search…'), h('kbd', 'Ctrl K')), h('button.find.all.p-field', { type: 'button', hint: 'All instances', 'aria-label': 'All instances', onclick: () => go('instances', 'all') }, icon('grid')), h('button.find.new.p-field', { type: 'button', hint: 'New instance', 'aria-label': 'New instance', onclick: () => create() }, icon('plus')), faces, navBox, foot)
 side.classList.add('p-side')
 $('main').classList.add('p-panel')
 side.setAttribute('data-tauri-drag-region', '')
@@ -146,11 +142,11 @@ function jobs() {
 	document.documentElement.style.setProperty('--jobs', lines.size)
 }
 
-// ---------- the update of the launcher, what runs ----------
+// ---------- the update of the launcher ----------
 
 function footer() {
-	const u = store.info.update, run = store.instances.filter(i => i.state === 'running')
-	fill(foot, run.map(i => h('div', h('span.good', '● '), i.name)), u?.ready ? btn({ text: `Update to ${u.version}`, icon: 'download', kind: 'small accent', hint: 'The launcher starts again. Without a click it is installed when you close the launcher.' }, update.install) : h('div', u?.version ? `${u.version} is coming` + (u.progress ? `, ${Math.round(u.progress * 100)}%` : '') : 'Launcher ' + store.info.version))
+	const u = store.info.update
+	fill(foot, u?.ready ? btn({ text: `Update to ${u.version}`, icon: 'download', kind: 'small accent', hint: 'The launcher starts again. Without a click it is installed when you close the launcher.' }, update.install) : null)
 }
 
 // ---------- search everything: Ctrl K ----------
@@ -165,6 +161,7 @@ export function palette(start = '') {
 		...store.instances.map(i => ({ text: i.name, small: 'Instance', words: i.mc + ' ' + i.loader, pic: i, do: () => go('instance', i.id) })),
 		...store.instances.filter(i => !i.waiting).map(i => ({ text: 'Play ' + i.name, small: 'Start', icon: 'play', late: true, do: () => startGame(i.id) })),
 		...NAV.flatMap(([id, name, ic, subs]) => subs.length ? subs.map(([s, t, i]) => ({ text: t, small: name, icon: i, do: () => go(id, s) })) : [{ text: name, small: 'Page', icon: ic, do: () => go(id) }]),
+		{ text: 'All instances', small: 'Instances', icon: 'grid', do: () => go('instances', 'all') },
 		{ text: 'New instance', small: 'Instances', icon: 'plus', do: () => create() },
 		...look.READY.map(l => ({ text: l.name + ' look', small: 'Look', icon: 'palette', late: true, do: () => look.use(l.look) })),
 		...store.known('themes').map(t => ({ text: t.name, small: 'Theme', icon: 'image', late: true, do: () => go('cosmetics', 'themes') })),
@@ -242,6 +239,7 @@ listen('tauri://drag-drop', async e => {
 
 store.on('jobs', jobs)
 store.on('instances', () => { nav(); footer() })
+store.on('picked', nav)
 store.on('update', () => { footer(); update.news() })
 store.on('misfit', m => misfit(m.id, { bad: m.mods }))
 store.on('look', c => { if ('menuLayout' in c) reload() })

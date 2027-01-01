@@ -34,9 +34,11 @@ export function playButton(i, kind = '') {
 	return e
 }
 
-export function instanceMenu(at, i, o = {}) {
+export const instanceMenu = (at, i, o = {}) => menu(at, actions(i, o), { right: o.right })
+/** Everything that can be done with an instance, for menus. */
+export function actions(i, o = {}) {
 	const live = i.state === 'running'
-	menu(at, [
+	return [
 		!o.here && { text: 'Open', icon: 'box', do: () => go('instance', i.id) },
 		{ text: 'Duplicate', icon: 'copy', off: i.waiting, do: () => duplicate(i) },
 		{ text: 'Export as a modpack', icon: 'upload', off: i.waiting, do: () => exportPack(i) },
@@ -48,7 +50,7 @@ export function instanceMenu(at, i, o = {}) {
 		i.loader !== 'vanilla' && { text: 'Update all mods', icon: 'download', off: i.waiting || i.missing || live && 'Close the game first', do: () => updateAll(i.id) },
 		null,
 		{ text: 'Delete', icon: 'trash', danger: true, off: live && 'Close the game first', do: () => remove(i) },
-	].filter(x => x !== false), { right: o.right })
+	].filter(x => x !== false && x !== undefined)
 }
 
 export async function remove(i) {
@@ -134,7 +136,7 @@ export async function create(o = {}) {
 		if (!p.client) p.share = null
 		close()
 		go('instances')
-		try { const id = await store.job(call('inst_create', { plan: p })); toast(`${store.instance(id)?.name || p.name || 'The instance'} is ready`, { button: 'Play', do: () => { startGame(id) } }) } catch (e) { oops(e) }
+		try { const id = await store.job(call('inst_create', { plan: p })); store.choose(id); toast(`${store.instance(id)?.name || p.name || 'The instance'} is ready`, { button: 'Play', do: () => { startGame(id) } }) } catch (e) { oops(e) }
 	})
 	const suggested = () => { const base = (plan.client && ok() ? 'Competent ' : LOADERS[plan.loader] + ' ') + plan.mc; let n = base, i = 2; while (store.instances.some(x => x.name === n)) n = `${base} (${i++})`; return n }
 	const known = await clientVersions()

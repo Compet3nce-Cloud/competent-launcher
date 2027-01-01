@@ -1,4 +1,4 @@
-// The start page: all instances.
+// All instances in one list, with groups, sorting and a search.
 import { h, icon, btn, field, choose, segments, picture, empty, wait, title, ago, time, loaderName, fill, call, many, toast } from '../ui.js'
 import * as store from '../store.js'
 import * as look from '../look.js'
@@ -10,7 +10,7 @@ let word = ''
 
 export function page(ctx) {
 	const list = h('div'), last = h('div')
-	const head = () => ctx.head('Instances', [], btn({ text: 'New instance', icon: 'plus', kind: 'accent' }, () => create()))
+	const head = () => ctx.head('All instances', [{ text: 'Instances', to: ['instances'] }], btn({ text: 'New instance', icon: 'plus', kind: 'accent' }, () => create()))
 	const search = field({ icon: 'search', placeholder: 'Search', value: word, live: v => { word = v; draw() } })
 	const view = choose(look.CHOICES.instances[1], look.value('instances'), v => look.change({ instances: v }), { label: 'View' })
 	view.dataset.hint = 'View'

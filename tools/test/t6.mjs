@@ -2,7 +2,7 @@ export default async ({ go, shot, click, page, wait, bad }) => {
 	const ok=(n,c,x='')=>console.log(c?'ok  ':'FAIL',n,c?'':JSON.stringify(x))
 	await go('instances')
 	// slow saving, a cropped picture, late events from the sync
-	await page.evaluate(async()=>{ MOCK.lib.capes.push({kind:'capes',id:'crop',name:'Cropped',video:false,source:'/pics/sea.png',crop:{x:.1,y:.05,width:.15625,height:.4444,fit:false},time:1}); MOCK.instances[2].client={file:'x',version:'1.14.13',on:true}; MOCK.instances[2].share={};MOCK.emit('changed','instances');
+	await page.evaluate(async()=>{ MOCK.lib.capes.push({kind:'capes',id:'crop',name:'Cropped',video:false,source:'/pics/sea.png',crop:{x:.1,y:.05,width:.15625,height:.4444,fit:false},time:1}); MOCK.instances[2].client={file:'x',version:'1.14.13',on:true}; MOCK.instances[2].share={};MOCK.emit('changed','instances');MOCK.emit('changed','library');
 		const o=__TAURI__.core.invoke; window.order=[]; const saved={...MOCK.client}
 		__TAURI__.core.invoke=async(c,a)=>{ if(c==='client_set'){ const d=400-order.length*150; await new Promise(r=>setTimeout(r,Math.max(20,d))); order.push(a.change.capeChoice); for(const[k,v]of Object.entries(a.change)) v===null?delete saved[k]:saved[k]=v; setTimeout(()=>MOCK.emit('changed','saved')); return null } if(c==='client_get'){const s={...saved}; await new Promise(r=>setTimeout(r,60)); return s} return o(c,a)} })
 	await go('cosmetics','wardrobe'); await wait(1500); await shot('w1')

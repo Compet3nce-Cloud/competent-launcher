@@ -65,6 +65,9 @@ fn task_stop(id: u64) { task::stop(id) }
 
 #[tauri::command]
 fn window_ready(app: AppHandle) { if let Some(w) = app.get_webview_window("main") { let _ = w.show(); } }
+/// The start page of the layout “Mini” is a small window.
+#[tauri::command]
+fn window_mini(app: AppHandle, on: bool, w: f64, h: f64) { window::mini(&app, on, w, h) }
 #[tauri::command]
 fn quit(app: AppHandle) { window::quit(&app, "page") }
 
@@ -479,7 +482,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| window::open(app, true)))
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
-            test_say, start_info, settings_patch, tasks, task_stop, window_ready, quit, update_look, update_install, open_url, open_folder, pick,
+            test_say, start_info, settings_patch, tasks, task_stop, window_ready, window_mini, quit, update_look, update_install, open_url, open_folder, pick,
             inst_list, inst_create, inst_edit, inst_delete, inst_duplicate, inst_export, inst_play, inst_kill, inst_state, modrinth_show,
             client_versions, client_release, client_install, client_remove, client_get, client_set,
             content_list, content_toggle, content_remove, content_add, content_install, content_updates, content_projects, mods_check, mods_plan, mods_apply,

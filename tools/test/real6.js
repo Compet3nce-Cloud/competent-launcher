@@ -5,7 +5,8 @@
 	try {
 		const store = await import('/js/store.js'), app = await import('/js/app.js'), look = await import('/js/look.js')
 		const J = (c, a) => store.job(I(c, a))
-		ok('window', document.querySelectorAll('.inst').length === 2, document.getElementById('page').textContent.slice(0, 200))
+		for (let i = 0; i < 40 && !document.querySelector('.scene h1, .scene .which'); i++) await wait(100)
+		ok('window', store.instances.length === 2 && !!document.querySelector('.scene h1, .scene .which'), document.getElementById('page').textContent.slice(0, 200))
 		await store.set({ welcomed: true }); document.querySelector('.dialog')?.remove(); document.querySelectorAll('#layers > *').forEach(x => x.remove())
 		const u = await I('update_look'); ok('ready', u.ready); await wait(2500); await I('update_install')
 	} catch (e) { say('FAIL script ' + (e.stack || e) + ' ' + e) }

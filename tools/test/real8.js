@@ -5,7 +5,8 @@
 	try {
 		const store = await import('/js/store.js'), app = await import('/js/app.js'), look = await import('/js/look.js')
 		const J = (c, a) => store.job(I(c, a))
-		ok('window', document.querySelectorAll('.inst').length === 2, document.getElementById('page').textContent.slice(0, 200))
+		for (let i = 0; i < 40 && !document.querySelector('.scene h1, .scene .which'); i++) await wait(100)
+		ok('window', store.instances.length === 2 && !!document.querySelector('.scene h1, .scene .which'), document.getElementById('page').textContent.slice(0, 200))
 		await store.set({ whilePlaying: 'keep', welcomed: true }); document.querySelectorAll('#layers > *').forEach(x => x.remove())
 		const at = Date.now(), t = n => say('     ' + n + ' ' + ((Date.now() - at) / 1000).toFixed(1) + ' s')
 		const s = await I('search', { query: { kind: 'modpack', text: 'fabulously optimized', mc: '26.2', loader: 'fabric', categories: [], sort: 'relevance', offset: 0, limit: 10 } }); ok('search', s.hits.length > 0, s); const p = s.hits.find(h => h.slug === 'fabulously-optimized') || s.hits[0]

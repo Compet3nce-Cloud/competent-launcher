@@ -255,7 +255,8 @@ const noHint = () => { clearTimeout(hintWait); hint?.remove(); hint = null }
 addEventListener('pointerover', e => {
 	const t = e.target.closest?.('[data-hint]')
 	noHint()
-	if (!t) return
+	// not what it says anyway
+	if (!t || t.dataset.hint === t.innerText.trim()) return
 	hintWait = setTimeout(() => {
 		if (!t.isConnected) return
 		hint = h('div.hint', t.dataset.hint)

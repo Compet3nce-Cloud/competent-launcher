@@ -61,17 +61,26 @@ async function readClient() {
 // ---------- instances ----------
 
 let loading, again
+/** Whether the list of instances was read at all. */
+export let loaded = false
 /** Two things that change at once make one list. */
 export function loadInstances() {
 	if (loading) { again = true; return loading }
 	return loading = (async () => {
 		do { again = false; try { instances = await call('inst_list'); problem = null } catch (e) { instances = []; problem = String(e) } } while (again)
 		loading = null
+		loaded = true
 		tell('instances')
 	})()
 }
 export let problem = null
 export const instance = id => instances.find(i => i.id === id)
+/** What runs or is being made comes first, then the one that was played last. */
+export const recent = () => [...instances].sort((a, b) => (b.state === 'running') - (a.state === 'running') || b.waiting - a.waiting || (b.lastPlayed || 0) - (a.lastPlayed || 0) || b.favorite - a.favorite || a.name.localeCompare(b.name, 'en', { numeric: true }))
+let picked
+/** The instance that the start page shows large: the picked one, one that runs, or the one played last. */
+export const chosen = () => instance(picked) || instances.find(i => i.state === 'running') || recent().find(i => !i.waiting) || instances[0]
+export function choose(id) { picked = id; tell('picked', id) }
 
 // ---------- the library ----------
 

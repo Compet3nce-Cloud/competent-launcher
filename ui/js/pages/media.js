@@ -4,9 +4,9 @@ import * as store from '../store.js'
 import { go } from '../app.js'
 import { startGame } from '../play.js'
 
-export async function page(ctx, kind) {
+export async function page(ctx, kind, only = '') {
 	const shots = kind === 'screenshots'
-	let list = [], word = '', from = ''
+	let list = [], word = '', from = only
 	const grid = h('div.grid', { style: { '--min': shots ? '15em' : '19em' } }), box = h('div', wait()), info = h('span.dim')
 	ctx.head(shots ? 'Screenshots' : 'Replays', ['Media'])
 	// pictures are made small when they come into view, a few at a time
@@ -53,5 +53,5 @@ export async function page(ctx, kind) {
 		veil.focus()
 	}
 	load().catch(e => fill(box, empty('warn', String(e))))
-	return h('div', h('div.bar', h('div.grow', field({ icon: 'search', placeholder: 'Search', live: v => { word = v.toLowerCase().trim(); draw() }, wait: 150 })), choose(() => [['', 'All instances'], ...[...new Map(list.map(v => [v.id, v.instance]))].sort((a, b) => a[1].localeCompare(b[1]))], '', v => { from = v; draw() }, { text: 'All instances', label: 'Instance' }), info, btn({ icon: 'refresh', hint: 'Look again' }, load)), box)
+	return h('div', h('div.bar', h('div.grow', field({ icon: 'search', placeholder: 'Search', live: v => { word = v.toLowerCase().trim(); draw() }, wait: 150 })), choose(() => [['', 'All instances'], ...[...new Map(list.map(v => [v.id, v.instance]))].sort((a, b) => a[1].localeCompare(b[1]))], from, v => { from = v; draw() }, { text: store.instance(from)?.name || 'All instances', label: 'Instance' }), info, btn({ icon: 'refresh', hint: 'Look again' }, load)), box)
 }

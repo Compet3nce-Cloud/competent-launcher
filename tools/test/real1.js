@@ -5,7 +5,8 @@
 	try {
 		const store = await import('/js/store.js'), app = await import('/js/app.js'), look = await import('/js/look.js')
 		const J = (c, a) => store.job(I(c, a))
-		ok('window', document.querySelectorAll('.inst').length === 2, document.getElementById('page').textContent.slice(0, 200))
+		for (let i = 0; i < 40 && !document.querySelector('.scene h1, .scene .which'); i++) await wait(100)
+		ok('window', store.instances.length === 2 && !!document.querySelector('.scene h1, .scene .which'), document.getElementById('page').textContent.slice(0, 200))
 		const w = document.querySelector('.dialog'); ok('welcome is there', /Welcome/.test(w?.textContent))
 		;[...w.querySelectorAll('button')].find(b => b.textContent === 'Bring it over').click(); await wait(3500)
 		ok('look of the client came', look.value('menuButtonStyle') === 'outline' && look.value('style.panel') === 'solid;100;181020' && look.value('motion.hover') === 'lift' && look.value('style.panel.corner') === 3, store.get('look'))

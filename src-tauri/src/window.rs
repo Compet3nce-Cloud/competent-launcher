@@ -1,10 +1,12 @@
 //! The window and the tray. While a game runs the window can go away completely: its memory and the graphics card are the game's then.
 use crate::{instances, settings, task, update, util};
 use std::sync::atomic::{AtomicBool, Ordering};
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 static GONE_FOR_GAME: AtomicBool = AtomicBool::new(false);
 static QUIT: AtomicBool = AtomicBool::new(false);
+static MINI: AtomicBool = AtomicBool::new(false);
+const LEAST: LogicalSize<f64> = LogicalSize { width: 900.0, height: 560.0 };
 
 pub fn open(app: &AppHandle, focus: bool) {
     GONE_FOR_GAME.store(false, Ordering::Relaxed);
@@ -20,8 +22,9 @@ pub fn open(app: &AppHandle, focus: bool) {
         Ok(Some(m)) => { let s = m.size().to_logical::<f64>(m.scale_factor()); (w.min(s.width - 40.0), h.min(s.height - 80.0)) }
         _ => (w, h),
     };
+    MINI.store(false, Ordering::Relaxed);
     let mut b = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-        .title("Competent Launcher").inner_size(w.clamp(900.0, 8000.0), h.clamp(560.0, 5000.0)).min_inner_size(900.0, 560.0)
+        .title("Competent Launcher").inner_size(w.clamp(LEAST.width, 8000.0), h.clamp(LEAST.height, 5000.0)).min_inner_size(LEAST.width, LEAST.height)
         .decorations(false).center().visible(false).focused(focus)
         .background_color(tauri::window::Color(20, 20, 24, 255));
     #[cfg(windows)]
@@ -56,7 +59,43 @@ pub fn open(app: &AppHandle, focus: bool) {
     }
 }
 
+/// A small window for the start page of the layout “Mini”, and the usual one again for every other page. Its middle stays where it is.
+pub fn mini(app: &AppHandle, on: bool, width: f64, height: f64) {
+    let Some(w) = app.get_webview_window("main") else { return };
+    if MINI.load(Ordering::Relaxed) == on { return }
+    let max = w.is_maximized().unwrap_or(false);
+    if on { remember(&w) }
+    MINI.store(on, Ordering::Relaxed);
+    // made large by hand meanwhile: it stays so
+    if !on && max { let _ = w.set_min_size(Some(LEAST)); return }
+    let old = w.outer_position().ok().zip(w.outer_size().ok());
+    let size = if on { LogicalSize::new(width.clamp(300.0, 900.0), height.clamp(400.0, 1200.0)) } else { LogicalSize::new(settings::number("window.w", 1180.0).max(LEAST.width), settings::number("window.h", 800.0).max(LEAST.height)) };
+    let screen = w.current_monitor().ok().flatten();
+    let scale = w.scale_factor().unwrap_or(1.0);
+    let mut s: PhysicalSize<u32> = size.to_physical(scale);
+    if let Some(m) = &screen { s.width = s.width.min(m.size().width); s.height = s.height.min(m.size().height.saturating_sub((48.0 * scale) as u32)) }
+    if on && max { let _ = w.unmaximize(); }
+    let _ = w.set_min_size(Some(if on { s.to_logical(scale) } else { LEAST }));
+    let _ = w.set_size(s);
+    if let Some((p, o)) = old {
+        let (cx, cy) = (p.x + o.width as i32 / 2, p.y + o.height as i32 / 2);
+        let (mut x, mut y) = (cx - s.width as i32 / 2, cy - s.height as i32 / 2);
+        // on its screen, unless it was not on one
+        if let Some(m) = screen {
+            let (a, b) = (m.position(), m.size());
+            if (a.x..a.x + b.width as i32).contains(&cx) && (a.y..a.y + b.height as i32).contains(&cy) {
+                x = x.min(a.x + b.width as i32 - s.width as i32).max(a.x);
+                y = y.min(a.y + b.height as i32 - s.height as i32).max(a.y);
+            }
+        }
+        let _ = w.set_position(PhysicalPosition::new(x, y));
+    }
+    if !on && settings::flag("window.max", false) { let _ = w.maximize(); }
+}
+
 fn remember(w: &tauri::WebviewWindow) {
+    // the small window is not the size that was chosen
+    if MINI.load(Ordering::Relaxed) { return }
     let max = w.is_maximized().unwrap_or(false);
     let _ = settings::set("window.max", serde_json::json!(max));
     if max || w.is_minimized().unwrap_or(false) { return }

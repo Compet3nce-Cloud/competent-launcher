@@ -2,6 +2,14 @@
 
 A big update raises the second number, a small one the third.
 
+## 0.13.1 - 2027-01-01
+- 12 new layouts, each with its own start page: Bento, Cover flow, Inventory, Launch pad, Lobby, Mini, Orbit, Shelf, Split, Stage, Tabs and Workbench. They are in Settings > Customization > Layout.
+- Lobby is the standard: your figure with its skin, cape and shield, and a big Play button.
+- The six old layouts are gone. Whoever used one gets Lobby.
+- Start pages show the newest screenshot of an instance, a drawn picture, or your theme.
+- Mini makes the window small on its start page.
+- All instances, with search, sorting and groups, is a button in the navigation.
+
 ## 0.12.1 - 2027-01-01
 - Updates of the launcher load as soon as it starts, with a window that shows how far they are, and go in by themselves. Before, a launcher that was closed again quickly never got them.
 - Wardrobe: capes, shields and wallpapers made of videos move, on their tiles and on the figure.

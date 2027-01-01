@@ -7,9 +7,9 @@ export default async ({ go, shot, click, page, wait }) => {
 	await go('settings', 'customization', 'parts'); await shot('a5')
 	await go('settings', 'customization', 'buttons'); await shot('a6')
 	await go('settings', 'general'); await shot('a7')
-	await go('instances')
-	for (const [n, l] of [['b1', { menuLayout: 'dock', instances: 'banners' }], ['b2', { menuLayout: 'top_bar', instances: 'tiles', menuButtonStyle: 'outline', menuButtonShape: 'pill' }], ['b3', { menuLayout: 'rail', instances: 'table', menuButtonStyle: 'raised', menuButtonShape: 'cut' }], ['b4', { menuLayout: 'islands', instances: 'glass', menuButtonStyle: 'neon', menuButtonShape: 'rounded' }], ['b5', { menuLayout: 'full_screen', instances: 'list', menuButtonStyle: 'soft', font: 'exo2' }]]) { await look(l); await wait(500); await shot(n) }
-	await look({ menuLayout: 'sidebar', instances: 'grid', menuButtonStyle: 'filled', font: 'pixel' })
+	await go('instances', 'all')
+	for (const [n, l] of [['b1', { menuLayout: 'bento', instances: 'banners' }], ['b2', { menuLayout: 'shelf', instances: 'tiles', menuButtonStyle: 'outline', menuButtonShape: 'pill' }], ['b3', { menuLayout: 'launch_pad', instances: 'table', menuButtonStyle: 'raised', menuButtonShape: 'cut' }], ['b4', { menuLayout: 'orbit', instances: 'glass', menuButtonStyle: 'neon', menuButtonShape: 'rounded' }], ['b5', { menuLayout: 'stage', instances: 'list', menuButtonStyle: 'soft', font: 'exo2' }]]) { await look(l); await wait(500); await shot(n) }
+	await look({ menuLayout: 'lobby', instances: 'grid', menuButtonStyle: 'filled', font: 'pixel' })
 	await page.evaluate(async () => { const l = await import('/js/look.js'); l.use(l.READY.find(x => x.name === 'Light').look) }); await wait(400); await shot('b6')
 	await page.evaluate(async () => { const l = await import('/js/look.js'); l.use(l.READY.find(x => x.name === 'Glass').look) }); await wait(400); await shot('b7')
 	await page.evaluate(async () => { const l = await import('/js/look.js'); l.use(l.READY.find(x => x.name === 'Soft').look) }); await go('media', 'screenshots'); await wait(500); await shot('b8')

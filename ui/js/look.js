@@ -18,7 +18,8 @@ const names = (...l) => l.map(x => Array.isArray(x) ? x : [x.toLowerCase().repla
 export const CHOICES = {
 	menuButtonStyle: ['filled', names('Filled', 'Glass', 'Left bar', 'Minimal', 'Neon', 'Outline', 'Raised', 'Soft', 'Underline')],
 	menuButtonShape: ['rounded', names(['cut', 'Cut corners'], 'Leaf', 'Pill', 'Rounded', 'Sharp', 'Slanted', 'Tab')],
-	menuLayout: ['sidebar', names(['dock', 'Bottom dock'], 'Full screen', ['rail', 'Icon rail'], 'Islands', 'Sidebar', 'Top bar')],
+	menuLayout: ['lobby', names('Bento', 'Cover flow', 'Inventory', 'Launch pad', 'Lobby', 'Mini', 'Orbit', 'Shelf', 'Split', 'Stage', 'Tabs', 'Workbench')],
+	layoutPictures: ['screenshots', names('Drawn', ['theme', 'My theme'], ['screenshots', 'Newest screenshot'])],
 	menuSwitches: ['switch', names('Checkbox', 'Switch')],
 	'style.switchShape': ['round', names('Round', 'Slim', 'Square')],
 	'motion.hover': ['none', names('Glow', 'Grow', 'Lift', 'None', 'Pulse', ['running', 'Running light'], 'Shake', 'Shine')],
@@ -29,6 +30,8 @@ export const CHOICES = {
 	font: ['pixel', [['anta', 'Anta'], ['caveat', 'Caveat'], ['cormorant', 'Cormorant'], ['exo2', 'Exo 2'], ['monoton', 'Monoton'], ['oxanium', 'Oxanium'], ['pixel', 'Pixel'], ['system', 'System']]],
 	instances: ['grid', names('Banners', 'Compact', 'Glass', 'Grid', 'List', 'Outlines', 'Table', 'Tiles')],
 }
+/** Where the navigation is: a bar at the top, if nothing else is said. */
+const FRAME = { launch_pad: 'rail', orbit: 'float', stage: 'rail' }
 const FONTS = { pixel: 'Pixel', anta: 'Anta', caveat: 'Caveat', cormorant: 'Cormorant', exo2: '"Exo 2"', monoton: 'Monoton', oxanium: 'Oxanium', system: '"Segoe UI"' }
 /** name: [least, most, standard, unit] */
 export const NUMBERS = { 'motion.strength': [30, 250, 100, '%'], animSpeed: [30, 250, 100, '%'], menuScale: [80, 150, 100, '%'], textScale: [80, 140, 100, '%'], themeShade: [0, 80, 0, '%'], themeBlur: [0, 20, 0, ' px'], panelBlur: [0, 20, 0, ' px'], 'sound.volume': [0, 100, 60, '%'] }
@@ -38,7 +41,8 @@ export const NUMBERS = { 'motion.strength': [30, 250, 100, '%'], animSpeed: [30,
 export const all = () => get('look', {})
 export function value(k) {
 	const v = all()[k]
-	if (v !== undefined) return v
+	// (a choice that is not there any more, as an old layout, counts as none)
+	if (v !== undefined && !(CHOICES[k] && !CHOICES[k][1].some(x => x[0] === v))) return v
 	if (CHOICES[k]) return CHOICES[k][0]
 	if (NUMBERS[k]) return NUMBERS[k][2]
 	if (COLORS[k]) return solid(COLORS[k][1])
@@ -138,6 +142,9 @@ export function apply() {
 		btn: value('menuButtonStyle').replace('_', ''), shape: sharp && value('menuButtonShape') === 'rounded' ? 'sharp' : value('menuButtonShape'), layout: value('menuLayout').replace('_', ''), switches: value('menuSwitches'), swshape: value('style.switchShape'),
 		hover: value('motion.hover'), press: value('motion.press'), idle: value('motion.idle'), flip: value('motion.switch'), font: value('font'),
 	})
+	data.frame = FRAME[value('menuLayout')] || 'top'
+	// some layouts have a Play button of their own colour, until an accent is picked
+	if (value('accent') === solid(COLORS.accent[1]) && data.btn === 'filled') data.plain = ''
 	if (data.btn === 'filled') delete data.btn
 	if (!value('animations')) data.still = ''
 	if (value('panelBlur') && theme) data.blur = ''
