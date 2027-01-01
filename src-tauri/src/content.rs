@@ -31,8 +31,8 @@ static KNOWN: Mutex<Option<HashMap<String, Value>>> = Mutex::new(None);
 /// What is in the folder: [{file, name, version, description, mod, icon, on, size, time, sha1}]
 pub fn list(game: &Path, kind: &str, world: Option<&str>) -> Result<Vec<Value>> {
     let dir = folder(game, kind, world)?;
-    let mut out = vec![];
-    let Ok(files) = fs::read_dir(&dir) else { return Ok(out) };
+    let Ok(files) = fs::read_dir(&dir) else { return Ok(vec![]) };
+    let mut todo = vec![];
     for e in files.flatten() {
         let file = e.file_name().to_string_lossy().to_string();
         let low = file.to_lowercase();
@@ -44,8 +44,18 @@ pub fn list(game: &Path, kind: &str, world: Option<&str>) -> Result<Vec<Value>> 
             let marker = if kind == "shader" { "shaders" } else { "pack.mcmeta" };
             if kind == "mod" || !p.join(marker).exists() { continue }
         } else if !plain.ends_with(ending(kind)) || !p.is_file() { continue }
-        out.push(read(&p, &file, on, is_dir, kind));
+        todo.push((p, file, on, is_dir));
     }
+    // the first look into a big pack reads every file: a few at once
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let out = Mutex::new(Vec::with_capacity(todo.len()));
+    let work = || while let Some((p, file, on, is_dir)) = todo.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+        let v = read(p, file, *on, *is_dir, kind);
+        out.lock().unwrap().push(v);
+    };
+    let n = if todo.len() < 8 { 1 } else { std::thread::available_parallelism().map(|n| n.get() / 2).unwrap_or(2).clamp(2, 6) };
+    std::thread::scope(|s| { for _ in 1..n { s.spawn(work); } work() });
+    let mut out = out.into_inner().unwrap();
     out.sort_by_key(|v| v["name"].as_str().unwrap_or("").to_lowercase());
     save_known();
     Ok(out)

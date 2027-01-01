@@ -61,7 +61,7 @@ fn task_stop(id: u64) { task::stop(id) }
 #[tauri::command]
 fn window_ready(app: AppHandle) { if let Some(w) = app.get_webview_window("main") { let _ = w.show(); } }
 #[tauri::command]
-fn quit(app: AppHandle) { window::quit(&app) }
+fn quit(app: AppHandle) { window::quit(&app, "page") }
 
 #[tauri::command]
 async fn update_look() -> R { say(update::look(true).await) }
@@ -441,6 +441,9 @@ fn test_script(app: &AppHandle) {
 }
 
 fn main() {
+    util::log(&format!("start {} {}", net::VERSION, std::env::consts::OS));
+    // with panic = abort this is the only trace of a mistake
+    std::panic::set_hook(Box::new(|i| util::log(&format!("broke: {i}"))));
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| window::open(app, true)))
         .plugin(tauri_plugin_dialog::init())
@@ -477,7 +480,11 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("the window system did not start");
     app.run(|_, e| match e {
-        tauri::RunEvent::ExitRequested { api, code, .. } => if code.is_none() && window::stays() { api.prevent_exit() },
+        tauri::RunEvent::ExitRequested { api, code, .. } => {
+            let stay = code.is_none() && window::stays();
+            util::log(&format!("exit asked: {code:?}{}", if stay { ", stays" } else { "" }));
+            if stay { api.prevent_exit() }
+        }
         tauri::RunEvent::Exit => window::ending(),
         _ => {}
     });

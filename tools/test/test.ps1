@@ -2,9 +2,14 @@
 #   .\test.ps1 1   everything, with a made-up Modrinth folder in this folder; the real Modrinth App is never started
 #   .\test.ps1 2   only reads the real Modrinth App's list; checks that nothing in its instances changed
 #   .\test.ps1 3   the setup: silent install, update, uninstall
+#   .\test.ps1 4   starts it again and again, each time as new, and sees whether it stays
 param([int]$N = 1)
 $ErrorActionPreference = 'Stop'; $t = $PSScriptRoot; $log = "$t\page$N.txt"; $res = "$t\result$N.txt"; Remove-Item $log, $res, "$t\hand.log" -ErrorAction SilentlyContinue
 function Say($s) { [IO.File]::AppendAllText($res, "$s`r`n"); Write-Host $s }
+if ($N -eq 4) {
+	$all = @(); for ($r = 1; $r -le 8; $r++) { & $PSCommandPath 5 | Out-Null; $all += "run $r`: " + (([IO.File]::ReadAllLines("$t\result5.txt") | Where-Object { $_ -match '^(ok|FAIL)' }) -join '; '); $all += @(Get-Content "$t\home5\launcher.log" | ForEach-Object { "     $_" }) }
+	$all | ForEach-Object { Say $_ }; Say 'END'; return
+}
 if ($N -eq 3) {
 	$setup = Get-ChildItem "$t\Competent-Launcher-*-setup.exe" | Select-Object -First 1; $d = "$t\installed"; $ver = ($setup.Name -split '-')[2]
 	$links = { @("$([Environment]::GetFolderPath('Desktop'))\Competent Launcher.lnk", "$([Environment]::GetFolderPath('Programs'))\Competent Launcher.lnk", "$([Environment]::GetFolderPath('Programs'))\Competent Launcher\Competent Launcher.lnk") | Where-Object { Test-Path $_ } }
@@ -18,11 +23,12 @@ if ($N -eq 3) {
 }
 Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);'
 $env:COMPETENT_LAUNCHER_HOME = "$t\home$N"; $env:COMPETENT_TEST_HIDDEN = '1'; $env:COMPETENT_TEST_LOG = $log; $env:COMPETENT_TEST_HAND = "$t\hand.log"; $env:WEBVIEW2_USER_DATA_FOLDER = "$t\web$N"
+if ($N -eq 5 -and (Test-Path "$t\web5")) { Remove-Item "$t\web5" -Recurse -Force -ErrorAction SilentlyContinue }
 if (Test-Path "$t\home$N") { Remove-Item "$t\home$N" -Recurse -Force }
-[IO.File]::WriteAllText("$t\script.js", ([IO.File]::ReadAllText("$t\win$N.js")).Replace('@DIR@', $t.Replace('\', '/') + '/')); $env:COMPETENT_TEST_SCRIPT = "$t\script.js"
+[IO.File]::WriteAllText("$t\script.js", ([IO.File]::ReadAllText("$t\win$(if ($N -eq 5) { 4 } else { $N }).js")).Replace('@DIR@', $t.Replace('\', '/') + '/')); $env:COMPETENT_TEST_SCRIPT = "$t\script.js"
 $real = "$env:APPDATA\ModrinthApp\profiles"
 function State { Get-ChildItem $real -Directory -ErrorAction SilentlyContinue | ForEach-Object { $g = $_.FullName; @(Get-Item "$g\options.txt" -ErrorAction SilentlyContinue) + @(Get-ChildItem "$g\config", "$g\mods", "$g\resourcepacks" -Recurse -File -ErrorAction SilentlyContinue) } | ForEach-Object { "$($_.FullName)|$($_.Length)|$($_.LastWriteTimeUtc.Ticks)" } }
-if ($N -eq 1) {
+if ($N -ne 2) {
 	$env:THESEUS_CONFIG_DIR = "$t\modrinth"; $env:COMPETENT_TEST_STANDIN = '1'; $env:COMPETENT_TEST_JAVA = 'C:\Program Files\Java\jdk-25.0.5.1\bin\java.exe'; $env:COMPETENT_TEST_SLEEP = "$t\Sleep.java"
 	if (Test-Path "$t\modrinth") { Remove-Item "$t\modrinth" -Recurse -Force }; Copy-Item "$t\modrinth-new" "$t\modrinth" -Recurse
 } else { Remove-Item env:THESEUS_CONFIG_DIR, env:COMPETENT_TEST_STANDIN -ErrorAction SilentlyContinue; $before = @(State) }
@@ -57,7 +63,7 @@ try {
 		if ($gone -and (Pages)) { Start-Sleep 2; Say 'ok   and comes back after it'; break }
 		if ($tray -and (Get-Date) -gt $tray.AddSeconds(50)) { Say 'FAIL the window did not go and come back'; break }
 	}
-	if ($p.HasExited) { Say "FAIL it ended by itself, code $($p.ExitCode)" } elseif (!$stolen) { Say 'ok   it never took the focus' }
+	if ($p.HasExited) { Say "FAIL it ended by itself, code $($p.ExitCode)"; Get-Content "$t\home$N\launcher.log" | ForEach-Object { Say "     $_" } } elseif (!$stolen) { Say 'ok   it never took the focus' }
 } finally { if (!$p.HasExited) { Stop-Process -Id $p.Id -Force } }
 if ($N -eq 2) { $d = @(Compare-Object $before @(State)); Say "$(if ($d.Count) { 'FAIL' } else { 'ok  ' }) $($before.Count) files of the real instances, changed: $($d.Count)"; $d | Select-Object -First 5 | ForEach-Object { Say "     $($_.InputObject)" } }
 Say 'END'

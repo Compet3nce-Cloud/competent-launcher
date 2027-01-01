@@ -23,7 +23,7 @@
 		const v = await J('video_open', { path: P + 'clip.mp4' }); ok('video read', v.width === 1920 && v.sound, v)
 		theme = await save({ kind: 'themes', name: 'Clip', video: v }); t('theme made'); const cape = await save({ kind: 'capes', name: 'Moving', video: v }), shield = await save({ kind: 'shields', name: 'Blue', image: P + 'blue.png' })
 		const skin = await I('skin_save', { id: null, name: 'Me', slim: false, png: P + 'skin.png' }); await store.setClient({ menuTheme: theme, capeChoice: 'custom/' + cape, 'shields.shield': 'custom/' + shield, 'wardrobe.skin': skin })
-		await store.set({ theme }); app.go('instances'); let el; for (let i = 0; i < 60 && !(el = document.querySelector('#bg video'))?.currentTime; i++) await wait(500); t('theme shows'); ok('video theme is there', !!el); const a = el?.currentTime; await wait(1000); ok('and plays', el && !el.paused && el.currentTime !== a && el.videoWidth > 0, { p: el?.paused, a, b: el?.currentTime, w: el?.videoWidth, e: el?.error?.message })
+		await store.set({ theme, themePause: false }); app.go('instances'); let el; for (let i = 0; i < 60 && !(el = document.querySelector('#bg video'))?.currentTime; i++) await wait(500); t('theme shows'); ok('video theme is there', !!el); const a = el?.currentTime; await wait(1000); ok('and plays', el && !el.paused && el.currentTime !== a && el.videoWidth > 0, { p: el?.paused, a, b: el?.currentTime, w: el?.videoWidth, e: el?.error?.message })
 		say('     ' + await frames(3000)); await shot('video theme'); await measure('video theme')
 		const bgsound = document.querySelector('audio') || el; ok('sound is ready', bgsound && !bgsound.error)
 	})
@@ -33,7 +33,7 @@
 		app.go('cosmetics', 'wardrobe'); await wait(1500); await shot('wardrobe'); say('     wardrobe ' + await frames(2000))
 		app.go('cosmetics', 'themes'); await wait(1200); await shot('themes')
 		app.go('discover', 'mod'); await wait(2000); say('     pictures ' + await loaded()); await shot('discover'); app.go('project', 'sodium'); await wait(2000); say('     pictures ' + await loaded()); await shot('project')
-		app.go('instance', id, 'mod'); await wait(1200); await shot('mods'); app.go('settings', 'customization'); await wait(800); await shot('customization'); app.go('instances'); document.querySelector('#page .btn.accent, #bar .btn.accent')?.click(); await wait(900); await shot('new instance'); document.querySelectorAll('#layers > *').forEach(x => x.remove())
+		app.go('instance', id, 'mod'); await wait(1200); await shot('mods'); app.go('settings', 'customization'); await wait(800); await shot('customization'); app.go('instances'); await wait(600); [...document.querySelectorAll('#bar .btn')].find(b => b.textContent === 'New instance').click(); await wait(900); await shot('new instance'); document.querySelectorAll('#layers > *').forEach(x => x.remove())
 	})
 	await part('play', async () => {
 		await store.set({ onPlay: 'keep' }); await store.flush(); await J('inst_play', { id, world: null, server: null }); let s, seen = false; for (let i = 0; i < 60; i++) { await wait(500); s = (await I('inst_state', { id })).state; if (s === 'running') seen = true; else if (seen) break } ok('ran and ended', seen && !s); await wait(2500); ok('changes in the game are saved', (await I('client_get'))['zoom.enabled'] === 'true')

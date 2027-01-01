@@ -1,5 +1,5 @@
 //! The window and the tray. While a game runs the window can go away completely: its memory and the graphics card are the game's then.
-use crate::{instances, settings, task, update};
+use crate::{instances, settings, task, update, util};
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
@@ -35,7 +35,11 @@ pub fn open(app: &AppHandle, focus: bool) {
     match b.build() {
         Ok(w) => {
             let w2 = w.clone();
-            w.on_window_event(move |e| if let WindowEvent::CloseRequested { .. } | WindowEvent::Destroyed = e { if matches!(e, WindowEvent::CloseRequested { .. }) { remember(&w2) } });
+            w.on_window_event(move |e| match e {
+                WindowEvent::CloseRequested { .. } => { util::log("window: asked to close"); remember(&w2) }
+                WindowEvent::Destroyed => util::log("window: gone"),
+                _ => {}
+            });
             // the page shows the window itself once it is drawn; this is for the case that it never does
             let w3 = w.clone();
             tauri::async_runtime::spawn(async move {
@@ -85,7 +89,8 @@ pub fn stays() -> bool {
     !QUIT.load(Ordering::Relaxed) && (GONE_FOR_GAME.load(Ordering::Relaxed) || instances::any_running() || settings::flag("closeToTray", false) || task::list().as_array().is_some_and(|l| !l.is_empty()))
 }
 
-pub fn quit(app: &AppHandle) {
+pub fn quit(app: &AppHandle, who: &str) {
+    util::log(&format!("quit: {who}"));
     QUIT.store(true, Ordering::Relaxed);
     if let Some(w) = app.get_webview_window("main") { remember(&w) }
     app.exit(0);
@@ -104,7 +109,7 @@ pub fn tray(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, e| match e.id().as_ref() {
             "open" => open(app, true),
             "last" => crate::play_last(),
-            "quit" => quit(app),
+            "quit" => quit(app, "tray"),
             _ => {}
         })
         .on_tray_icon_event(|t, e| if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e { open(t.app_handle(), true) });

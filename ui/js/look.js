@@ -118,6 +118,8 @@ export function apply() {
 	}
 	const one = (name, k) => v[name] = '#' + color(value(k)).colors[0]
 	one('--text', 'clientText'); one('--dim', 'style.dimText'); one('--faint', 'style.faintText'); one('--line', 'style.line'); one('--scroll', 'style.scrollbar'); one('--danger', 'style.danger')
+	// over a picture or video grey text is hard to read
+	if (theme) { v['--dim'] = `color-mix(in srgb, ${v['--dim']} 55%, ${v['--text']})`; v['--faint'] = `color-mix(in srgb, ${v['--faint']} 50%, ${v['--text']})`; data.themed = '' }
 	const panel = color(value('style.panel')).colors[0]
 	// menus and dialogs are always readable, and the window is never see-through to nothing
 	v['--dialog'] = `color-mix(in srgb, #${panel} 88%, ${light(panel) > .4 ? '#FFF' : '#3A3A48'})`

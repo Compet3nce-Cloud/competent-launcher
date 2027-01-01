@@ -77,6 +77,7 @@ addEventListener('mouseup', e => { if (e.button === 3) back(); if (e.button === 
 // ---------- navigation ----------
 
 const navBox = h('nav', { id: 'nav', 'aria-label': 'Sections' }), foot = h('div.foot')
+let shown = ''
 function nav() {
 	const section = { instance: 'instances', project: 'discover' }[here[0]] || here[0]
 	const folded = store.get('folded', [])
@@ -94,7 +95,15 @@ function nav() {
 		// the favourites are one click away
 		if (id === 'instances') for (const i of store.instances.filter(i => i.favorite).slice(0, 8)) out.push(h('button.sub', { type: 'button', class: here[0] === 'instance' && here[1] === i.id ? 'on' : '', onclick: () => go('instance', i.id) }, i.icon ? h('img', { src: src(i.icon, i.iconTime) }) : icon('star'), h('span', i.name), i.state === 'running' ? h('span.n.good', '●') : null))
 	}
+	const top = navBox.scrollTop
 	fill(navBox, out)
+	navBox.scrollTop = top
+	const on = [...navBox.querySelectorAll('.on')].pop(), at = here.join('/')
+	if (!on || at === shown) return
+	shown = at
+	// from the top when it can be seen there, otherwise just far enough
+	const end = on.offsetTop - navBox.offsetTop + on.offsetHeight
+	navBox.scrollTop = end < navBox.clientHeight ? 0 : Math.max(top, end - navBox.clientHeight + 6)
 }
 /** In layouts without subpages in the navigation they stand above the page. */
 function tabs() {

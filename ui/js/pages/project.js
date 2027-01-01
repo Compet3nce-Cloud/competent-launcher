@@ -12,7 +12,7 @@ export async function page(ctx, id, forId, world) {
 	const kind = p.project_type === 'mod' && p.loaders?.length && p.loaders.every(l => l === 'datapack') ? 'datapack' : p.project_type
 	ctx.head(p.title, [{ text: 'Discover', to: ['discover', kind] }, target ? { text: target.name, to: ['instance', target.id, kind === 'datapack' ? 'worlds' : kind] } : null].filter(Boolean))
 	const body = h('div')
-	const about = () => fill(body, p.body ? markdown(p.body) : h('p.dim', p.description))
+	const about = () => fill(body, h('div.p-card', { style: { padding: '.4em 1.2em 1em' } }, p.body ? markdown(p.body) : h('p.dim', p.description)))
 	const pictures = () => fill(body, p.gallery.length ? h('div.grid', { style: { '--min': '17em' } }, p.gallery.sort((a, b) => b.featured - a.featured || a.ordering - b.ordering).map(g => h('button.tile.p-card.mv', { type: 'button', onclick: () => show(g) }, h('div.shot', h('img', { src: g.url, loading: 'lazy' })), g.title && h('span.ell', g.title)))) : empty('image', 'No pictures.'))
 	const show = g => { const v = h('div.veil', { onclick: () => v.remove(), style: { cursor: 'zoom-out' } }, h('img', { src: g.raw_url || g.url, style: { 'max-width': '94vw', 'max-height': '90vh', 'border-radius': '8px' } })); document.getElementById('layers').append(v) }
 	const list = async () => {

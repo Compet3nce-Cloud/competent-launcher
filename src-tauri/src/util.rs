@@ -11,6 +11,14 @@ pub fn mtime(p: &Path) -> i64 {
     fs::metadata(p).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_millis() as i64).unwrap_or(0)
 }
 
+/// What the launcher did, for when something went wrong: launcher.log beside its settings. Nothing private goes in.
+pub fn log(s: &str) {
+    let f = crate::paths::root().join("launcher.log");
+    if fs::metadata(&f).is_ok_and(|m| m.len() > 200_000) { let _ = fs::rename(&f, f.with_extension("old.log")); }
+    let _ = fs::create_dir_all(crate::paths::root());
+    if let Ok(mut f) = fs::File::options().create(true).append(true).open(f) { let _ = writeln!(f, "{} {s}", now() / 1000); }
+}
+
 /// Writes beside the file and swaps it in, so a crash can't leave half a file.
 pub fn write(path: &Path, data: &[u8]) -> Result<()> {
     if let Some(p) = path.parent() { fs::create_dir_all(p).with_context(|| format!("Could not make {}", p.display()))? }
