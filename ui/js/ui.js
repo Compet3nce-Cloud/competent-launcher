@@ -35,7 +35,7 @@ export function fill(e, ...kids) { e.replaceChildren(); add(e, kids); return e }
 
 const P = {
 	back: 'M15 5l-7 7 7 7', forward: 'M9 5l7 7-7 7', up: 'M5 15l7-7 7 7', down: 'M5 9l7 7 7-7', check: 'M4 12.5l5 5L20 6.5', x: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14',
-	search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5L21 21', dots: 'M5 12h.01M12 12h.01M19 12h.01', box: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',
+	search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5L21 21', dots: 'M4.5 12h1M11.5 12h1M18.5 12h1', box: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',
 	compass: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M15.5 8.5l-2 5-5 2 2-5z', image: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 4M15.5 9h.01', film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4',
 	gear: 'M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8', shirt: 'M8 4L3 7l2 4 2-1v10h10V10l2 1 2-4-5-3a4 4 0 0 1-8 0',
 	palette: 'M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.6-2.2-.5-1.6.4-2.8 2-2.8H18a3 3 0 0 0 3-3c0-5.5-4-10-9-10M7.5 12h.01M9.5 8h.01M14 7.5h.01', folder: 'M3 6h6l2 2.5h10V19H3z', trash: 'M5 7h14M10 4h4M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5',
@@ -44,7 +44,7 @@ const P = {
 	world: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18', server: 'M4 4h16v6H4zM4 14h16v6H4zM7.5 7h.01M7.5 17h.01', file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6', sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
 	shield: 'M12 3l7 2.5V12c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V5.5z', cape: 'M7 3h10l3 17c-3 1.5-5 1.5-8 0-3 1.5-5 1.5-8 0zM7 3l5 3 5-3', user: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4.5 21c0-4 3-6.5 7.5-6.5s7.5 2.5 7.5 6.5', phone: 'M7 3h10v18H7zM11 18h2',
 	puzzle: 'M4 9h4a2 2 0 1 1 4 0h4v4a2 2 0 1 1 0 4v4h-4.5a2 2 0 1 0-4 0H4z', layers: 'M12 4l9 4.5-9 4.5-9-4.5zM3 13l9 4.5 9-4.5', sparkle: 'M12 3l2 6.5L20.5 12 14 14l-2 7-2-7-6.5-2L10 9.5z', data: 'M5 6c0-4 14-4 14 0v12c0 4-14 4-14 0zM5 6c0 4 14 4 14 0M5 12c0 4 14 4 14 0',
-	clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3.5 2', link: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', camera: 'M4 7h4l1.5-2.5h5L16 7h4v12H4zM12 9.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7', save: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6', bolt: 'M13 3L5 14h6l-1 7 8-11h-6z', grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', crop: 'M7 3v14h14M3 7h14v14', wand: 'M4 20L15 9M17 4v4M15 6h4M20 11v3M18.5 12.5h3M9 4v2M8 5h2', max: 'M5 5h14v14H5z', chat: 'M4 5h16v11H9l-5 4z', undo: 'M8 5L3.5 9.5 8 14M4 9.5h10a5.5 5.5 0 0 1 0 11h-3',
+	clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3.5 2', link: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', camera: 'M4 7h4l1.5-2.5h5L16 7h4v12H4zM12 9.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7', save: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6', bolt: 'M13 3L5 14h6l-1 7 8-11h-6z', grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', crop: 'M7 3v14h14M3 7h14v14', wand: 'M4 20L15 9M17 4v4M15 6h4M20 11v3M18.5 12.5h3M9 4v2M8 5h2', max: 'M5 5h14v14H5z', chat: 'M4 5h16v11H9l-5 4z', keys: 'M3 6h18v12H3zM7 10h.01M12 10h.01M17 10h.01M7 14h10', swatch: 'M4 4h7v16H7.5a3.5 3.5 0 0 1-3.5-3.5zM11 9l4-4 5 5-9 9M14 20h6v-6M7.5 16.5h.01', window: 'M3 5h18v14H3zM3 9h18', type: 'M5 6V4h14v2M12 4v16M9 20h6', button: 'M3 8h18v8H3zM8 12h8', undo: 'M8 5L3.5 9.5 8 14M4 9.5h10a5.5 5.5 0 0 1 0 11h-3',
 }
 const FULL = { play: 'M7 4.5v15l13-7.5z', stop: 'M6 6h12v12H6z', pause: 'M6 5h4v14H6zM14 5h4v14h-4z', star: 'M12 2.8l2.9 6 6.5.900-4.7 4.6 1.1 6.5L12 17.7l-5.8 3.1 1.1-6.5L2.6 9.7l6.5-.9z' }
 const NS = 'http://www.w3.org/2000/svg'
@@ -60,9 +60,12 @@ export function icon(name) {
 
 // ---------- controls ----------
 
+/** What a button is drawn on: a thing of its own, so that a cut shape can glow around its edge. */
+export const face = () => h('i.face')
+
 /** btn({icon, text, kind: 'accent danger bare small', hint, off}, onclick) */
 export function btn(o, f) {
-	const e = h('button.btn.mv', { type: 'button', class: (o.kind || '') + (o.text ? '' : ' square'), disabled: !!o.off, hint: o.hint, 'aria-label': o.text ? null : o.hint }, o.icon && icon(o.icon), o.text && h('span', o.text))
+	const e = h('button.btn.mv', { type: 'button', class: (o.kind || '') + (o.text ? '' : ' square'), disabled: !!o.off, hint: o.hint, 'aria-label': o.text ? null : o.hint }, face(), o.icon && icon(o.icon), o.text && h('span', o.text))
 	if (f) e.addEventListener('click', async ev => {
 		ev.stopPropagation()
 		const r = f(ev)
@@ -77,7 +80,7 @@ export function toggle(on, f, o = {}) {
 	e.addEventListener('click', async ev => {
 		ev.stopPropagation()
 		const now = !e.classList.contains('on')
-		const set = v => { e.classList.toggle('on', v); e.setAttribute('aria-checked', String(v)) }
+		const set = v => { motion.flip(e, () => { e.classList.toggle('on', v); e.setAttribute('aria-checked', String(v)) }) }
 		set(now)
 		sound.play(now ? 'on' : 'off')
 		try { await f(now) } catch (x) { set(!now); oops(x) }
@@ -105,24 +108,55 @@ export function slider({ min, max, step = 1, value, unit = '', live, done, label
 	return e
 }
 
+/** Marks the chosen one of a row of buttons, and glides to the next as in the client. box keeps its buttons; the marker is drawn under them. */
+export function glide(box) {
+	const g = h('i.gl')
+	let first = true, was
+	const place = () => {
+		const on = box.querySelector(':scope > button.on')
+		if (!on || !on.offsetParent) { g.style.opacity = 0; first = true; return }
+		const at = [on.offsetLeft, on.offsetTop, on.offsetWidth, on.offsetHeight].join()
+		if (at === was && !first) return
+		// where it was before the window got another size is not a place to glide from
+		g.style.transition = first || was === undefined ? 'none' : ''
+		was = at
+		Object.assign(g.style, { opacity: 1, left: on.offsetLeft + 'px', top: on.offsetTop + 'px', width: on.offsetWidth + 'px', height: on.offsetHeight + 'px' })
+		if (first) { void g.offsetWidth; first = false }
+		box.classList.add('glides')
+	}
+	const ro = new ResizeObserver(() => { first = true; place() })
+	ro.observe(box)
+	box.prepend(g)
+	return place
+}
+
 /** One of a few: list = [[value, text, icon?, off?]] */
 export function segments(list, value, f, o = {}) {
-	const e = h('div.seg.p-field', { class: o.wide ? 'wide' : '', role: 'radiogroup' })
-	const draw = () => fill(e, list.map(([v, text, ic, off]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(v === value), class: v === value ? 'on' : '', disabled: !!off, hint: typeof off === 'string' ? off : null, onclick: () => { if (v === value) return; value = v; draw(); f(v) } }, ic && icon(ic), text)))
-	draw()
+	const e = h('div.seg.p-field', { class: o.wide ? 'wide' : '', role: 'radiogroup', 'aria-label': o.label })
+	const l = list.map(([v, text, ic, off]) => h('button', { type: 'button', role: 'radio', disabled: !!off, hint: typeof off === 'string' ? off : o.icons ? text : null, 'aria-label': o.icons ? text : null, onclick: () => { if (v === value) return; e.set(v); f(v) } }, ic && icon(ic), !o.icons && text))
+	e.append(...l)
+	const mark = glide(e)
+	e.set = v => { value = v; l.forEach((b, i) => { const on = list[i][0] === v; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)) }); mark() }
+	e.set(value)
 	return e
 }
 
-/** One of many. list: [[value, text, small?, off?]] or a function that gives it (may be a promise). */
+/** One of many: ‹ value ›, as in the client. The arrows go to the next one, the value opens the list. list: [[value, text, small?, off?]] or a function that gives it (may be a promise). */
 export function choose(list, value, f, o = {}) {
-	const text = h('span')
-	const e = h('button.pick.p-field', { type: 'button', disabled: !!o.off, 'aria-label': o.label }, text)
+	const text = h('span'), open = h('button.v', { type: 'button', disabled: !!o.off, 'aria-label': o.label }, text)
+	const steps = Array.isArray(list) && list.length > 1 && !o.plain
+	const e = h('div.pick.p-field', { class: o.off ? 'off' : '' }, open)
 	const show = l => { const x = Array.isArray(l) && l.find(x => x[0] === value); text.textContent = x ? x[1] : o.text || (value === '' || value === undefined ? o.empty || '' : String(value)) }
+	const to = (v, l) => { value = v; show(l); f(v) }
+	const step = d => { const l = list.filter(x => !x[3]), i = l.findIndex(x => x[0] === value); to(l[(i + d + l.length) % l.length][0], list) }
+	if (steps) { const arrow = (ic, d, hint) => h('button.st', { type: 'button', tabindex: -1, disabled: !!o.off, 'aria-label': hint, onclick: ev => { ev.stopPropagation(); step(d) } }, icon(ic)); open.before(arrow('back', -1, 'The one before')); open.after(arrow('forward', 1, 'The next one')) } else e.classList.add('list')
 	show(list)
-	e.addEventListener('click', async () => {
+	open.addEventListener('click', async ev => {
+		ev.stopPropagation()
 		const l = typeof list === 'function' ? await list() : list
-		menu(e, l.map(([v, t, small, off]) => ({ text: t, small, on: v === value, off, do: () => { value = v; show(l); f(v) } })), { find: l.length > 12 })
+		menu(e, l.map(([v, t, small, off]) => ({ text: t, small, on: v === value, off, do: () => to(v, l) })), { find: l.length > 12 })
 	})
+	open.addEventListener('keydown', ev => { const d = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]; if (d && steps) { ev.preventDefault(); step(d) } })
 	e.set = (v, l) => { value = v; if (l) list = l; show(list) }
 	return e
 }
@@ -136,12 +170,19 @@ export function field(o) {
 	if (o.live) i.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => o.live(i.value), o.wait ?? 0) })
 	if (o.done) i.addEventListener('change', () => o.done(i.value))
 	if (o.enter) i.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); clearTimeout(t); o.enter(i.value) } })
+	e.addEventListener('pointerdown', ev => { if (ev.target !== i && !ev.target.closest('button')) { ev.preventDefault(); i.focus() } })
 	e.input = i
 	return e
 }
 
 /** A setting: name, what it does, and its control at the right. */
 export const row = (name, small, ...right) => h('div.row.p-card', h('div.t', h('span', name), small && h('small', small)), ...right)
+addEventListener('click', e => {
+	const r = e.target.closest?.('.row')
+	if (!r || e.target.closest('button, input, textarea, a, .slider, .pick, .seg, .field')) return
+	const all = [...r.querySelectorAll('.sw, .pick > .v, .swatch')]
+	if (all.length === 1 && !all[0].disabled) all[0].click()
+})
 export const rows = (...l) => h('div.rows', ...l)
 export const title = (text, ic, ...right) => h('h2', ic && icon(ic), text, ...right)
 export const empty = (ic, text, ...more) => h('div.empty', icon(ic), h('p', text), ...more)
@@ -153,7 +194,15 @@ export const picture = (path, time, ic = 'box', pix) => h('div.pic', path ? h('i
 const layers = () => document.getElementById('layers')
 let openMenu
 
-export function closeMenu() { openMenu?.remove(); openMenu = null }
+export function closeMenu() { if (openMenu) ghost(openMenu); openMenu = null }
+/** Takes something away that is above the page: it fades for a moment, and nothing can be clicked on it any more. */
+export function ghost(e) {
+	if (!e.isConnected) return
+	if (motion.still()) return e.remove()
+	e.classList.add('ghost')
+	e.inert = true
+	setTimeout(() => e.remove(), 130 * motion.time())
+}
 
 /** items: {text, icon, small, on, off, danger, do} or null for a line. at: an element, or a mouse event. */
 export function menu(at, items, o = {}) {
@@ -194,16 +243,16 @@ addEventListener('pointerdown', e => { if (openMenu && !openMenu.contains(e.targ
 addEventListener('blur', closeMenu)
 addEventListener('resize', closeMenu)
 
-/** dialog({title, icon, wide, body, buttons: [{text, kind, do}], onclose}) -> close(). do may return false to keep it open. */
+/** dialog({title, icon, wide, body, buttons: [{text, kind, do}], onclose, escape() true keeps it open, enter(event) in a field}) -> close(). do may return false to keep it open. */
 export function dialog(o) {
 	const veil = h('div.veil')
 	const before = document.activeElement
-	const close = () => { if (!veil.isConnected) return; veil.remove(); removeEventListener('keydown', key); o.onclose?.(); before?.focus?.() }
-	const top = () => [...layers().querySelectorAll('.veil')].pop() === veil
+	const close = () => { if (!veil.isConnected || veil.classList.contains('ghost')) return; ghost(veil); removeEventListener('keydown', key); o.onclose?.(); before?.focus?.() }
+	const top = () => [...layers().querySelectorAll('.veil:not(.ghost)')].pop() === veil
 	const key = ev => {
 		if (!top() || openMenu) return
-		if (ev.key === 'Escape') { ev.preventDefault(); close() }
-		if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') { const b = veil.querySelector('footer .btn.accent'); if (b && !b.disabled) b.click() }
+		if (ev.key === 'Escape') { ev.preventDefault(); if (!o.escape?.()) close() }
+		if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') { if (o.enter) return o.enter(ev); const b = veil.querySelector('footer .btn.accent'); if (b && !b.disabled) b.click() }
 		if (ev.key === 'Tab') {
 			const l = [...veil.querySelectorAll('button, input, textarea, [tabindex="0"]')].filter(x => !x.disabled && x.offsetParent)
 			if (!l.length) return
@@ -240,10 +289,10 @@ export const askText = (title, value, yes, o = {}) => new Promise(done => {
 
 export function toast(text, o = {}) {
 	const t = document.getElementById('toasts')
-	const e = h('div.toast', { class: o.bad ? 'bad' : '' }, h('span', text), o.button && btn({ text: o.button, kind: 'small' }, () => { e.remove(); return o.do?.() }), btn({ icon: 'x', kind: 'bare small', hint: 'Close' }, () => e.remove()))
+	const e = h('div.toast', { class: o.bad ? 'bad' : '' }, icon(o.icon || (o.bad ? 'warn' : 'check')), h('span', text), o.button && btn({ text: o.button, kind: 'small' }, () => { e.remove(); return o.do?.() }), btn({ icon: 'x', kind: 'bare small', hint: 'Close' }, () => ghost(e)))
 	t.append(e)
 	while (t.children.length > 4) t.firstChild.remove()
-	setTimeout(() => e.remove(), o.time || (o.bad ? 9000 : 4500))
+	setTimeout(() => ghost(e), o.time || (o.bad ? 9000 : 4500))
 	return e
 }
 export const oops = e => { const s = String(e?.message || e); if (s && s !== 'Stopped') toast(s, { bad: true }) }

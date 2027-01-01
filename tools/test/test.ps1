@@ -2,6 +2,7 @@
 #   .\test.ps1 1   everything, with a made-up Modrinth folder in this folder; the real Modrinth App is never started
 #   .\test.ps1 2   only reads the real Modrinth App's list; checks that nothing in its instances changed
 #   .\test.ps1 12  every layout with the real list, as 2: it only reads
+#   .\test.ps1 14  settings, fonts and the editors with a real video, as 2: it only reads
 #   .\test.ps1 3   the setup: silent install, update, uninstall
 #   .\test.ps1 4   starts it again and again, each time as new, and sees whether it stays
 param([int]$N = 1)
@@ -29,7 +30,7 @@ if (Test-Path "$t\home$N") { Remove-Item "$t\home$N" -Recurse -Force }
 [IO.File]::WriteAllText("$t\script.js", ([IO.File]::ReadAllText("$t\win$(if ($N -eq 5) { 4 } else { $N }).js")).Replace('@DIR@', $t.Replace('\', '/') + '/')); $env:COMPETENT_TEST_SCRIPT = "$t\script.js"
 $real = "$env:APPDATA\ModrinthApp\profiles"
 function State { Get-ChildItem $real -Directory -ErrorAction SilentlyContinue | ForEach-Object { $g = $_.FullName; @(Get-Item "$g\options.txt" -ErrorAction SilentlyContinue) + @(Get-ChildItem "$g\config", "$g\mods", "$g\resourcepacks" -Recurse -File -ErrorAction SilentlyContinue) } | ForEach-Object { "$($_.FullName)|$($_.Length)|$($_.LastWriteTimeUtc.Ticks)" } }
-if ($N -notin 2, 12) {
+if ($N -notin 2, 12, 14) {
 	$env:THESEUS_CONFIG_DIR = "$t\modrinth"; $env:COMPETENT_TEST_STANDIN = '1'; $env:COMPETENT_TEST_JAVA = 'C:\Program Files\Java\jdk-25.0.5.1\bin\java.exe'; $env:COMPETENT_TEST_SLEEP = "$t\Sleep.java"
 	if (Test-Path "$t\modrinth") { Remove-Item "$t\modrinth" -Recurse -Force }; Copy-Item "$t\modrinth-new" "$t\modrinth" -Recurse
 } else { Remove-Item env:THESEUS_CONFIG_DIR, env:COMPETENT_TEST_STANDIN -ErrorAction SilentlyContinue; $before = @(State) }

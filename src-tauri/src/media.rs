@@ -312,8 +312,6 @@ pub async fn preview(t: &Task, kind: &str, id: &str) -> Result<PathBuf> {
     if to.is_file() { return Ok(to) }
     t.status("Preparing the video");
     let src = PathBuf::from(it["source"].as_str().unwrap_or(""));
-    let mut f = fs::File::open(&src)?;
-    let p = pack_open(&mut f)?;
     let dir = to.parent().unwrap().to_path_buf();
     fs::create_dir_all(&dir)?;
     // older ones of the same item
@@ -321,27 +319,50 @@ pub async fn preview(t: &Task, kind: &str, id: &str) -> Result<PathBuf> {
         let n = e.file_name().to_string_lossy().to_string();
         if n.strip_prefix(&format!("{kind}-{id}-")).is_some_and(|r| r.trim_end_matches(".mp4").bytes().all(|b| b.is_ascii_digit())) { let _ = fs::remove_file(e.path()); }
     }
-    let part = to.with_extension("part.mp4");
+    unpack(t, &src, &to, f64::MAX, &s(MP4)).await?;
+    Ok(to)
+}
+
+const MP4: &[&str] = &["-vf", "scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:out_range=tv,setsar=1", "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-movflags", "+faststart"];
+/// A picture that moves: every button can show it, where a video for each would be far too much.
+const WEBP: &[&str] = &["-vf", "fps=fps='min(20,source_fps)',scale=w='min(560,iw)':h=-1,setsar=1", "-c:v", "libwebp_anim", "-quality", "70", "-compression_level", "2", "-loop", "0"];
+
+/// What the window plays for a video on a part of the look: a video for the two large parts, a moving picture for the small ones,
+/// of which there are many (their first minute).
+pub async fn part(t: &Task, src: &Path, to: &Path, large: bool) -> Result<()> {
+    if to.is_file() { return Ok(()) }
+    t.status("Preparing the video");
+    if large { unpack(t, src, to, f64::MAX, &s(MP4)).await } else { unpack(t, src, to, 60.0, &s(WEBP)).await }
+}
+
+/// Makes a normal file of a pack, or of its first seconds.
+async fn unpack(t: &Task, src: &Path, to: &Path, most: f64, how: &[String]) -> Result<()> {
+    let mut f = fs::File::open(src)?;
+    let p = pack_open(&mut f)?;
+    let count = p.count.min((most * p.fps as f64).min(1e9) as u32).max(1);
+    fs::create_dir_all(to.parent().unwrap())?;
+    let part = to.with_extension(format!("part.{}", to.extension().and_then(|e| e.to_str()).unwrap_or("mp4")));
     let mut a = s(&["-nostdin", "-v", "error", "-y", "-f", "mjpeg", "-framerate"]);
     a.push(p.fps.to_string());
-    a.extend(s(&["-i", "pipe:0", "-an", "-vf", "scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:out_range=tv,setsar=1", "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]));
+    a.extend(s(&["-i", "pipe:0", "-an"]));
+    a.extend_from_slice(how);
     a.push(part.to_string_lossy().to_string());
     // (-nostdin only stops it from listening to keys)
     let mut c = util::command(need("ffmpeg")?).args(&a).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn()?;
     let err = tokio::spawn(tail(c.stderr.take().unwrap()));
     let mut pipe = c.stdin.take().unwrap();
-    for i in 0..p.count {
+    for i in 0..count {
         if t.stopped() { let _ = c.kill().await; let _ = fs::remove_file(&part); bail!("Stopped") }
         let b = pack_frame(&mut f, &p, i)?;
         if pipe.write_all(&b).await.is_err() { break }
-        t.progress(i as f32 / p.count as f32);
+        t.progress(i as f32 / count as f32);
     }
     drop(pipe);
     let r = finish(c, err).await;
     if r.is_err() { let _ = fs::remove_file(&part); }
     r?;
-    util::retry(|| fs::rename(&part, &to))?;
-    Ok(to)
+    util::retry(|| fs::rename(&part, to))?;
+    Ok(())
 }
 
 // ---------- converting ----------
@@ -426,8 +447,28 @@ pub async fn save(t: &Task, r: Save) -> Result<String> {
     done
 }
 
+/// A video for a part of the look, in the size the client gives it. Returns its width.
+pub async fn look(t: &Task, v: &Video, start: f64, end: f64, crop: Option<&Crop>, ratio: f64, most: (f64, f64), folder: &Path) -> Result<u32> {
+    let (start, end) = (start.max(0.0), end.min(v.seconds));
+    if end - start < 0.1 { bail!("The part is too short") }
+    if end - start > MAX_THEME + 0.5 { bail!("The part may be 10 minutes long at most") }
+    let crop = crop.filter(|c| c.valid() || c.fit);
+    let whole = Crop { x: 0.0, y: 0.0, width: 1.0, height: 1.0, fit: false };
+    let (w, h) = (v.width as f64, v.height as f64);
+    let (w, h) = match crop {
+        Some(c) if c.fit => (w, h),
+        Some(c) => (w * c.width, h * c.height),
+        None => (w.min(h * ratio), h.min(w / ratio)),
+    };
+    let k = (most.0 / w).min(most.1 / h).min(1.0);
+    let even = |x: f64| ((x * k / 2.0).round() as u32).max(1) * 2;
+    let f = cape_filter(crop.map(|c| if c.fit { &whole } else { c }), even(w), even(h));
+    pack(t, v, start, end - start, (v.fps.round() as u32).clamp(1, 60), &f, &f, folder).await?;
+    Ok(even(w))
+}
+
 /// The picture as the client can read it (png, jpg or bmp); others become png.
-fn picture(p: &Path, folder: &Path) -> Result<String> {
+pub fn picture(p: &Path, folder: &Path) -> Result<String> {
     let b = fs::read(p).with_context(|| format!("{} can't be read", p.display()))?;
     let f = image::guess_format(&b).map_err(|_| anyhow!("This is not a picture the launcher can read"))?;
     let end = match f { image::ImageFormat::Png => "png", image::ImageFormat::Jpeg => "jpg", image::ImageFormat::Bmp => "bmp", _ => "" };
@@ -594,16 +635,23 @@ pub async fn edit(t: &Task, kind: &str, id: &str) -> Result<Value> {
     let it = library::item(kind, id)?;
     let info = library::info(kind, id)?;
     if it["video"] != true { return Ok(json!({"item": it, "info": info, "image": it["source"]})) }
+    let mut v = reopen(t, &info, &library::dir(kind).join(id), Path::new(it["source"].as_str().unwrap_or(""))).await?;
+    v["item"] = it;
+    Ok(v)
+}
+
+/// The video of a saved folder (an item, or a part of the look), ready to be changed.
+pub async fn reopen(t: &Task, info: &Value, folder: &Path, src: &Path) -> Result<Value> {
     let n = |k: &str| info[k].as_f64().unwrap_or(0.0);
     if let Some(o) = info["original"].as_str().map(PathBuf::from).filter(|p| p.is_file()) {
         if let Ok(v) = probe(t, &o).await {
-            if v.seconds + 0.5 >= n("trimEnd") { return Ok(json!({"item": it, "info": info, "video": v, "start": n("trimStart"), "end": n("trimEnd").min(v.seconds), "offset": 0, "piece": false})) }
+            if v.seconds + 0.5 >= n("trimEnd") { return Ok(json!({"info": info, "video": v, "start": n("trimStart"), "end": n("trimEnd").min(v.seconds), "offset": 0, "piece": false})) }
         }
     }
     t.status("Opening the saved video");
     let d = work()?;
     let raw = d.join("frames.mjpeg");
-    let src = PathBuf::from(it["source"].as_str().unwrap_or(""));
+    let src = src.to_path_buf();
     let r2 = raw.clone();
     let p = task::blocking(move || {
         let mut f = fs::File::open(&src)?;
@@ -617,7 +665,7 @@ pub async fn edit(t: &Task, kind: &str, id: &str) -> Result<Value> {
     let mut a = s(&["-nostdin", "-v", "error", "-y", "-f", "mjpeg", "-framerate", &p.fps.to_string(), "-i"]);
     a.push(raw.to_string_lossy().to_string());
     // a sound that is there but turned off comes along
-    let sound = info["audio"].as_str().filter(|x| paths::plain(x)).map(|x| library::dir(kind).join(id).join(x)).filter(|p| p.is_file());
+    let sound = info["audio"].as_str().filter(|x| paths::plain(x)).map(|x| folder.join(x)).filter(|p| p.is_file());
     if let Some(x) = &sound { a.extend(["-i".into(), x.to_string_lossy().to_string(), "-map".into(), "0:v:0".into(), "-map".into(), "1:a:0".into()]) }
     a.extend(s(&["-c", "copy"]));
     a.push(out.to_string_lossy().to_string());
@@ -625,7 +673,7 @@ pub async fn edit(t: &Task, kind: &str, id: &str) -> Result<Value> {
     let _ = fs::remove_file(raw);
     let seconds = p.count as f64 / p.fps as f64;
     let v = Video { path: out, seconds, width: p.width, height: p.height, fps: p.fps as f64, sound: sound.is_some(), title: None, url: info["url"].as_str().map(str::to_string) };
-    Ok(json!({"item": it, "info": info, "video": v, "start": 0.0, "end": seconds, "offset": n("trimStart"), "piece": true}))
+    Ok(json!({"info": info, "video": v, "start": 0.0, "end": seconds, "offset": n("trimStart"), "piece": true}))
 }
 
 #[cfg(test)]

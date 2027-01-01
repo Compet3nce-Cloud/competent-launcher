@@ -15,7 +15,7 @@
 			ok(`${l}, ${ms} ms`, document.querySelector('.scene')?.dataset.scene === l && !broken, broken); await say('SHOT ' + l); await wait(1200)
 		}
 		look.change({ menuLayout: 'mini' }); await wait(1500); const small = size(); ok(`mini is small: ${small}`, small[0] < 470 && small[1] < 700, small); await say('SHOT mini'); await wait(1200)
-		app.go('settings', 'customization', 'layout'); await wait(1200); ok('large again', Math.abs(size()[0] - first[0]) < 4 && Math.abs(size()[1] - first[1]) < 4, [first, size()]); await say('SHOT picker'); await wait(1200)
+		app.go('settings', 'layout'); await wait(1200); ok('large again', Math.abs(size()[0] - first[0]) < 4 && Math.abs(size()[1] - first[1]) < 4, [first, size()]); await say('SHOT picker'); await wait(1200)
 		look.change({ menuLayout: 'lobby' }); app.go('instances'); await wait(1200); await say('MEASURE lobby'); await wait(7000)
 	} catch (e) { await say('FAIL ' + (e.stack || e)) }
 	say('DONE')

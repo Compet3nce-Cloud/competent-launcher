@@ -24,7 +24,16 @@
 		await store.setClient({ menuTheme: theme, capeChoice: 'custom/' + cape, 'shields.shield': 'custom/' + shield, 'wardrobe.skin': skin, 'phone.picture': 'custom/' + paper })
 		let e = await J('lib_edit', { kind: 'themes', id: theme }); ok('edit opens the original', e.video.path === P + 'clip.mp4' && e.start === 1 && e.end === 3, e)
 		await save({ kind: 'themes', id: theme, name: 'Clip 2', video: v, start: 2, end: 5, sound: false }); e = await I('lib_list', { kind: 'themes' }); ok('changed', e.some(t => t.id === theme && t.name === 'Clip 2' && !t.audio), e)
-		const look1 = await I('look_save', { part: 'window', image: P + 'sea.png', crop: { x: 0, y: 0, width: .5, height: .5, fit: false } }); const lp = await I('look_picture', { name: look1 }); ok('look picture', lp.width > 10, lp); await I('look_send', { names: [look1] }); await store.setClient({ 'style.panel': 'picture;100;' + look1 })
+		const look1 = await J('look_save', { item: { part: 'window', ratio: 1.85, image: P + 'sea.png', video: null, start: 0, end: 0, crop: { x: 0, y: 0, width: .5, height: .5, fit: false }, offset: 0, piece: false, old: null } }); const lp = await I('look_picture', { name: look1 }); ok('look picture', lp.width > 10, lp); await I('look_send', { names: [look1] }); await store.setClient({ 'style.panel': 'picture;100;' + look1 })
+		// videos on parts of the look, and the fonts of the computer
+		const film = (part, ratio, old, more) => J('look_save', { item: { part, ratio, image: null, video: v, start: 1, end: 4, crop: null, offset: 0, piece: false, old: old || null, ...more } })
+		const big = await film('window', 1.85), small = await film('button', 5); say('     ' + big + ' ' + small)
+		const lb = await I('look_picture', { name: big }), ls = await I('look_picture', { name: small }); ok('videos of the look', lb.video && ls.video, [lb, ls])
+		const mb = await J('look_moving', { name: big }), ms = await J('look_moving', { name: small }); ok('large one is a video, small one a moving picture', /\.mp4$/.test(mb) && /\.webp$/.test(ms), [mb, ms])
+		const eb = await J('look_edit', { name: big }); ok('opens again', eb.video && eb.end - eb.start > 2.8, eb); const ep = await J('look_edit', { name: look1 }); ok('picture opens whole, with its part', !!ep.image && ep.info.crop.width === .5, ep)
+		const again = await film('window', 1.85, big, { video: eb.video, start: eb.start, end: eb.start + 1.5, offset: eb.offset, piece: eb.piece }); ok('cut again', (await J('look_edit', { name: again })).video.seconds < 7, again)
+		const f = await I('fonts'); ok('fonts', f.length > 3 && f.every((x, i) => !i || f[i - 1].localeCompare(x, 'en', { sensitivity: 'base' }) <= 0), f.slice(0, 20))
+		look.change({ 'style.panel.picture': again, 'style.button.picture': small }); app.go('settings', 'buttons'); await wait(3500); const pf = document.querySelector('#main > .partfilm'); ok('plays behind the window', pf && !pf.paused && pf.currentTime > 0, pf ? [pf.currentTime, pf.error?.message, pf.src] : 'none'); ok('on the buttons', /webp/.test(getComputedStyle(document.documentElement).getPropertyValue('--button-pic')), getComputedStyle(document.documentElement).getPropertyValue('--button-pic')); say('SHOT 41'); await wait(900)
 		await wait(2600); await say('SYNCED')
 		// without the client
 		const id = await J('inst_create', { plan: { name: 'Plain', mc: '26.2', loader: 'vanilla', client: false, take: [] } }); await store.loadInstances()

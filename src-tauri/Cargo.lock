@@ -501,7 +501,7 @@ dependencies = [
 
 [[package]]
 name = "competent-launcher"
-version = "0.13.11"
+version = "0.14.11"
 dependencies = [
  "anyhow",
  "base64 0.22.1",

@@ -1,6 +1,6 @@
 //! Pictures on parts of the look (window, buttons...), one folder each as in the client: look/<part>-<time>/look.json with the
 //! picture beside it. So a look can go from the launcher to the client and back.
-use crate::{media::{self, Crop}, paths, sync, util};
+use crate::{media::{self, Crop, Video}, paths, sync, task::Task, util};
 use anyhow::{anyhow, bail, Context, Result};
 use serde_json::{json, Value};
 use std::fs;
@@ -16,7 +16,43 @@ fn good(name: &str) -> bool {
     word(a, |c| c.is_ascii_lowercase() || *c == b'_') && word(b, |c| c.is_ascii_lowercase() || c.is_ascii_digit()) && (3..=4).contains(&end.len()) && word(end, |c| c.is_ascii_lowercase())
 }
 
-/// What the window shows for it, and how wide that is. A video of the client shows its first picture; a cut one is made once.
+/// Whether it is a video. Until that is ready to be played, its first picture shows.
+pub fn is_video(name: &str) -> bool { good(name) && util::load_json::<Value>(&dir().join(name).join("look.json")).is_ok_and(|j| j["type"].as_str().is_some_and(|t| !t.eq_ignore_ascii_case("image"))) }
+
+/// The video of a part, as the window can play it. Made once.
+pub async fn moving(t: &Task, name: &str) -> Result<PathBuf> {
+    let (d, j) = open(name)?;
+    let src = source(&d, &j).ok_or_else(|| anyhow!("The video is missing"))?;
+    let large = LARGE.contains(&name.split('-').next().unwrap_or(""));
+    let to = paths::cache().join("previews").join(format!("look-{name}.{}", if large { "mp4" } else { "webp" }));
+    media::part(t, &src, &to, large).await?;
+    Ok(to)
+}
+
+/// The window and its sidebar: one of each, so that a real video can play there.
+const LARGE: [&str; 2] = ["window", "side"];
+
+fn open(name: &str) -> Result<(PathBuf, Value)> {
+    if !good(name) { bail!("This is not a picture of the look") }
+    let d = dir().join(name);
+    let j = util::load_json(&d.join("look.json"))?;
+    Ok((d, j))
+}
+fn source(d: &Path, j: &Value) -> Option<PathBuf> { j["source"].as_str().filter(|n| paths::plain(n)).map(|n| d.join(n)).filter(|p| p.is_file()) }
+
+/// Opens it in the editor again.
+pub async fn edit(t: &Task, name: &str) -> Result<Value> {
+    if dir().join(name).is_file() && good(name) { return Ok(json!({"info": {}, "image": dir().join(name)})) }
+    let (d, j) = open(name)?;
+    let src = source(&d, &j).ok_or_else(|| anyhow!("The picture is missing"))?;
+    if !is_video(name) {
+        let file = j["moving"].as_str().filter(|n| paths::plain(n)).map(|n| d.join(n)).filter(|p| p.is_file()).unwrap_or(src);
+        return Ok(json!({"info": j, "image": file}));
+    }
+    media::reopen(t, &j, &d, &src).await
+}
+
+/// What the window shows for it, and how wide that is. A video shows its first picture here; a cut one is made once.
 pub fn picture(name: &str) -> Result<(PathBuf, u32)> {
     if !good(name) { bail!("This is not a picture of the look") }
     let d = dir().join(name);
@@ -53,25 +89,59 @@ fn cut(i: image::DynamicImage, c: &Crop) -> image::DynamicImage {
     i.crop_imm(at(c.x, w), at(c.y, h), at(c.width, w).max(1), at(c.height, h).max(1))
 }
 
-/// A picture for a part; the client gets a png or jpg of it. A gif goes on moving in the launcher. Returns its name.
-pub fn save(part: &str, from: &Path, crop: Option<Crop>) -> Result<String> {
-    if !good(&format!("{part}-0")) { bail!("Unknown part") }
-    let b = fs::read(from).with_context(|| format!("{} can't be read", from.display()))?;
-    if b.len() > 60 << 20 { bail!("This picture is too large") }
-    let kind = image::guess_format(&b).map_err(|_| anyhow!("This is not a picture the launcher can read"))?;
-    let mut i = image::load_from_memory(&b).map_err(|_| anyhow!("This picture can't be read"))?;
-    let gif = kind == image::ImageFormat::Gif;
-    if let Some(c) = crop.filter(|c| !c.fit && c.width >= 0.01 && c.height >= 0.01 && !gif) { i = cut(i, &c) }
-    if i.width() > 2560 || i.height() > 2560 { i = i.resize(2560, 2560, image::imageops::FilterType::Triangle) }
-    let name = format!("{part}-{}", base36(util::now() as u64));
+/// What the editor sends for a part.
+#[derive(serde::Deserialize, Debug, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Save {
+    pub part: String,
+    /// Width : height of the part.
+    pub ratio: f64,
+    pub image: Option<PathBuf>,
+    pub video: Option<Video>,
+    pub start: f64,
+    pub end: f64,
+    pub crop: Option<Crop>,
+    pub offset: f64,
+    pub piece: bool,
+    /// The one that is changed: where a saved piece came from.
+    pub old: Option<String>,
+}
+
+/// A picture or video for a part, as the client keeps them. A gif goes on moving in the launcher. Returns its name.
+pub async fn save(t: &Task, r: Save) -> Result<String> {
+    if !good(&format!("{}-0", r.part)) { bail!("Unknown part") }
+    let crop = r.crop.clone().filter(|c| c.fit || c.width >= 0.01 && c.height >= 0.01);
+    let name = format!("{}-{}", r.part, base36(util::now() as u64));
     let d = dir().join(&name);
     fs::create_dir_all(&d)?;
-    let done = (|| -> Result<()> {
-        i.save_with_format(d.join("picture.png"), image::ImageFormat::Png)?;
-        let mut j = json!({"name": "", "type": "image", "source": "picture.png", "sound": false, "trimStart": 0.0, "trimEnd": 0.0});
-        if gif { util::write(&d.join("moving.gif"), &b)?; j["moving"] = json!("moving.gif") }
+    let done = async {
+        let j = if let Some(from) = &r.image {
+            let (from, to) = (from.clone(), d.clone());
+            let (source, gif) = crate::task::blocking(move || {
+                let size = fs::metadata(&from).with_context(|| format!("{} can't be read", from.display()))?.len();
+                if size > 60 << 20 { bail!("This picture is too large") }
+                let b = fs::read(&from)?;
+                let gif = image::guess_format(&b).ok() == Some(image::ImageFormat::Gif);
+                if gif { util::write(&to.join("moving.gif"), &b)? }
+                Ok((media::picture(&from, &to)?, gif))
+            }).await?;
+            let mut j = json!({"name": "", "type": "image", "source": source, "sound": false, "trimStart": 0.0, "trimEnd": 0.0});
+            if let Some(c) = &crop { j["crop"] = json!(c) }
+            if gif { j["moving"] = json!("moving.gif") }
+            j
+        } else if let Some(v) = &r.video {
+            let most = match r.part.as_str() { "window" => (1600.0, 1080.0), "side" => (640.0, 1080.0), _ => (800.0, 400.0) };
+            let width = media::look(t, v, r.start, r.end, crop.as_ref(), if r.ratio > 0.0 { r.ratio } else { 1.6 }, most, &d).await?;
+            let old = r.old.as_deref().filter(|_| r.piece).and_then(|n| open(n).ok()).map(|x| x.1).unwrap_or(Value::Null);
+            let mut j = json!({"name": "", "type": if v.url.is_some() { "youtube" } else { "video" }, "source": "video.ccv", "sound": false, "width": width, "url": v.url,
+                "original": if r.piece { old["original"].clone() } else if v.url.is_some() { Value::Null } else { json!(v.path) },
+                "trimStart": r.offset + r.start, "trimEnd": r.offset + r.end, "crop": if r.piece { old["crop"].clone() } else { json!(crop) }});
+            j.as_object_mut().unwrap().retain(|_, v| !v.is_null());
+            j
+        } else { bail!("Pick a picture or video first") };
+        t.check()?;
         util::save_json(&d.join("look.json"), &j)
-    })();
+    }.await;
     if let Err(e) = done { let _ = fs::remove_dir_all(&d); return Err(e) }
     Ok(name)
 }
@@ -106,7 +176,10 @@ pub fn send(names: &[String]) -> Result<()> {
 pub fn tidy() {
     let all = crate::settings::all().to_string();
     for n in util::subfolders(&dir()) {
-        if good(&n) && !all.contains(&n) && util::now() - util::mtime(&dir().join(&n)) > 86_400_000 { let _ = fs::remove_dir_all(dir().join(n)); }
+        if good(&n) && !all.contains(&n) && util::now() - util::mtime(&dir().join(&n)) > 86_400_000 {
+            let _ = fs::remove_dir_all(dir().join(&n));
+            for e in ["mp4", "webp"] { let _ = fs::remove_file(paths::cache().join("previews").join(format!("look-{n}.{e}"))); }
+        }
     }
 }
 

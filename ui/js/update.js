@@ -6,7 +6,7 @@ const born = performance.now()
 let veil, bar, text, later = false, going = false, told = ''
 
 /** Only when nobody has begun anything yet, and not again and again when a setup doesn't work. */
-const atOnce = u => !later && store.get('launcherUpdates', true) && (u.tries || 0) < 2 && performance.now() - born < 20000 && !document.querySelector('.veil') && !store.instances.some(i => i.state === 'running') && ![...store.jobs.values()].some(j => !j.done)
+const atOnce = u => !later && store.get('launcherUpdates', true) && (u.tries || 0) < 2 && performance.now() - born < 20000 && !document.querySelector('.veil:not(.ghost)') && !store.instances.some(i => i.state === 'running') && ![...store.jobs.values()].some(j => !j.done)
 
 function close() { veil?.remove(); veil = null }
 function open(u) {

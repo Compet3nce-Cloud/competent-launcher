@@ -8,7 +8,7 @@ export default async ({ page, go, click, wait, bad }) => {
 	ok('12 layouts, A to Z, Lobby is the standard', all[0] === 'lobby' && all[1].length === 12 && all[1].map(x => x[1]).join() === all[1].map(x => x[1]).sort().join(), all)
 	for (const old of ['dock', 'full_screen', 'rail', 'islands', 'sidebar', 'top_bar']) ok(`who had ${old} gets Lobby`, await ev(async o => { const s = await import('/js/store.js'), l = await import('/js/look.js'); s.info.settings.look = { menuLayout: o }; l.apply(); const v = l.value('menuLayout') + document.documentElement.dataset.layout; s.info.settings.look = {}; l.apply(); return v === 'lobbylobby' }, old))
 	for (const l of L) {
-		await go('settings', 'general'); await ev(async l => (await import('/js/look.js')).change({ menuLayout: l }), l); await go('instances'); await wait(350)
+		await go('settings', 'launcher'); await ev(async l => (await import('/js/look.js')).change({ menuLayout: l }), l); await go('instances'); await wait(350)
 		ok(l + ': its own page', await ev(l => document.querySelector('.scene')?.dataset.scene === l && document.body.classList.contains('home'), l))
 		await ev(async () => (await import('/js/store.js')).choose('competent')); await wait(150)
 		const n = (await calls('inst_play')).length; await ev(() => document.querySelector('.scene .play.huge, .scene .mcfoot .play, .scene .play').click()); await wait(250); let c = await calls('inst_play'); ok(l + ': Play starts the picked one', c.length === n + 1 && c.at(-1)[1].id === 'competent', c.at(-1)); await ev(() => document.querySelectorAll('.veil').forEach(v => v.remove()))
@@ -32,6 +32,6 @@ export default async ({ page, go, click, wait, bad }) => {
 		await ev(() => { MOCK.instances = kept; MOCK.emit('changed', 'instances') }); await wait(200)
 		const f = (await calls('window_mini')); if (l === 'mini') ok('mini: small only on its start page', f.map(x => +x[1].on).join('') === '1010101'.slice(0, f.length) && f.at(-1)[1].on === true, f.map(x => x[1]))
 	}
-	await go('settings', 'general'); await wait(100)
+	await go('settings', 'launcher'); await wait(100)
 	ok('the small window is gone', (await calls('window_mini')).at(-1)?.[1].on !== true)
 }

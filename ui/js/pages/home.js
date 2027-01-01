@@ -116,7 +116,7 @@ const SCENES = {
 		const prev = btn({ icon: 'back', hint: 'The one before', kind: 'turn l' }, () => step(-1)), next = btn({ icon: 'forward', hint: 'The next one', kind: 'turn r' }, () => step(1))
 		let turned = 0
 		root.addEventListener('wheel', e => { if (Date.now() - turned > 110 && Math.abs(e.deltaY) > 3) { turned = Date.now(); step(Math.sign(e.deltaY)) } }, { passive: true })
-		const keys = e => { if (e.defaultPrevented || e.altKey || e.ctrlKey || document.querySelector('.veil, .menu') || e.target.tagName === 'INPUT') return; const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) step(d) }
+		const keys = e => { if (e.defaultPrevented || e.altKey || e.ctrlKey || document.querySelector('.veil:not(.ghost), .menu:not(.ghost)') || e.target.tagName === 'INPUT') return; const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) step(d) }
 		addEventListener('keydown', keys)
 		ctx.later(() => removeEventListener('keydown', keys))
 		fill(root, ring, prev, next, under)

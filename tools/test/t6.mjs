@@ -24,6 +24,6 @@ export default async ({ go, shot, click, page, wait, bad }) => {
 	await page.evaluate(()=>{const g=document.querySelector('.ward canvas').getContext('webgl');const e=g.getExtension('WEBGL_lose_context');e.loseContext();setTimeout(()=>e.restoreContext(),300)}); await wait(1200); await c.screenshot({path:'out/c4.png'})
 	await click('Skins'); await tile('Hoodie'); await wait(500); await click('Vanilla'); await wait(700); await shot('w4')
 	await click('Client'); await click('Share them'); await wait(600); ok('goes to its settings', await page.evaluate(()=>/Themes and wardrobe/.test(document.getElementById('page').textContent)))
-	await go('settings','game'); await shot('g1'); await go('cosmetics','themes'); await wait(400); await shot('g2')
+	await go('settings','sharing'); await shot('g1'); await go('cosmetics','themes'); await wait(400); await shot('g2')
 	await go('instance','competent','client'); ok('nothing left of it', await page.evaluate(()=>!/Mods and options/.test(document.body.textContent)))
 }

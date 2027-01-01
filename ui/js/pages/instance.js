@@ -8,30 +8,35 @@ import { updateAll } from '../fix.js'
 
 const TABS = [['client', 'Client', 'bolt'], ['logs', 'Logs', 'file'], ['mod', 'Mods', 'puzzle'], ['resourcepack', 'Resource packs', 'layers'], ['servers', 'Servers', 'server'], ['settings', 'Settings', 'sliders'], ['shader', 'Shaders', 'sparkle'], ['worlds', 'Worlds', 'world']]
 
+let shell
 export async function page(ctx, id, tab, more) {
 	if (!store.instances.length) await store.loadInstances()
 	let i = store.instance(id)
 	if (!i) return empty('box', 'This instance is not there any more.', btn({ text: 'All instances', icon: 'back' }, () => go('instances')))
 	tab ||= i.loader === 'vanilla' ? 'worlds' : 'mod'
-	const head = h('div'), body = h('div')
+	const body = h('div')
 	const draw = () => {
-		ctx.head(i.name, [{ text: 'Instances', to: ['instances'] }])
+		ctx.head(i.name, [{ text: 'Instances', to: ['instances'] }], btn({ icon: 'folder', hint: 'Folder', off: i.waiting }, () => call('open_folder', { id, sub: '' })), btn({ icon: 'dots', hint: 'More' }, e => instanceMenu(e.currentTarget, i, { right: true, here: true })), playButton(i))
 		const pic = picture(i.icon, i.iconTime)
 		pic.dataset.hint = 'Change the icon'
 		pic.onclick = e => menu(e, [{ text: 'Another picture', icon: 'image', do: async () => { const [f] = await call('pick', { kind: 'picture', title: 'Pick an icon' }); if (f) await call('inst_edit', { id, change: { icon: f } }) } }, { text: 'The original', icon: 'undo', do: () => call('inst_edit', { id, change: { icon: null } }) }])
-		fill(head, h('div.hero.p-card', pic, h('div.grow', h('div.name.ell', i.name), h('div.chips', chips(i), h('small', i.lastPlayed ? `Played ${ago(i.lastPlayed)}${i.played >= 60000 ? ', ' + time(i.played) + ' in all' : ''}` : 'Not played yet'))), h('div.bar', { style: { margin: 0 } }, btn({ icon: 'folder', hint: 'Folder', off: i.waiting }, () => call('open_folder', { id, sub: '' })), btn({ icon: 'dots', hint: 'More' }, e => instanceMenu(e.currentTarget, i, { right: true, here: true })), playButton(i))))
+		ctx.lead(pic, h('div.chips', chips(i)), h('small.ell', i.lastPlayed ? `Played ${ago(i.lastPlayed)}${i.played >= 60000 ? ', ' + time(i.played) + ' in all' : ''}` : 'Not played yet'))
 	}
 	draw()
 	const again = () => { const n = store.instance(id); if (!n) return go('instances'); i = n; draw() }
 	ctx.on('instances', again)
 	ctx.on('state', x => x.id === id && again())
 	const list = TABS.filter(t => i.loader !== 'vanilla' || !['client', 'mod'].includes(t[0]))
-	const tabs = h('div.seg.p-field', { style: { 'margin-bottom': '1em' } }, list.map(([t, n, ic]) => h('button', { type: 'button', class: t === tab ? 'on' : '', onclick: () => swap('instance', id, t) }, icon(ic), n)))
-	if (i.waiting) return h('div', head, empty('clock', 'The Modrinth App is setting it up. If it shows a question, confirm it there.', h('div.bar', btn({ text: 'Delete', icon: 'trash', kind: 'danger' }, () => remove(i)), btn({ text: 'Open the Modrinth App', icon: 'link', kind: 'accent' }, () => call('modrinth_show')))))
-	if (i.missing) return h('div', head, empty('warn', 'The folder of this instance is not there any more. Delete it in the Modrinth App, too.', btn({ text: 'Delete', icon: 'trash', kind: 'danger' }, () => remove(i))))
+	// the tabs stay where they are while going from one to the other
+	if (shell?.id !== id || shell.of !== list.length) { const box = h('div'), seg = segments(list.map(t => t[0] === 'resourcepack' ? [t[0], h('span', h('span.long', 'Resource '), h('span.tail', 'packs')), t[2]] : t), tab, t => swap('instance', id, t), { label: 'Parts of the instance' }); seg.classList.add('parts2'); shell = { id, of: list.length, seg, box, root: h('div', h('div.bar', seg), box) } }
+	shell.seg.set(tab)
+	if (i.waiting) return h('div', empty('clock', 'The Modrinth App is setting it up. If it shows a question, confirm it there.', h('div.bar', btn({ text: 'Delete', icon: 'trash', kind: 'danger' }, () => remove(i)), btn({ text: 'Open the Modrinth App', icon: 'link', kind: 'accent' }, () => call('modrinth_show')))))
+	if (i.missing) return h('div', empty('warn', 'The folder of this instance is not there any more. Delete it in the Modrinth App, too.', btn({ text: 'Delete', icon: 'trash', kind: 'danger' }, () => remove(i))))
 	const make = { client, logs, servers, settings, worlds }[tab] || (() => content(ctx, () => i, tab, more, body))
 	Promise.resolve(make(ctx, () => i, body, more)).catch(e => { fill(body, empty('warn', String(e?.message || e))) })
-	return h('div', head, tabs, body)
+	ctx.shown = () => shell.seg.set(tab)
+	fill(shell.box, body)
+	return shell.root
 }
 
 // ---------- mods, resource packs, shaders, data packs ----------
@@ -248,7 +253,7 @@ async function importInto(i) {
 		const other = from.mc !== i.mc || from.loader !== i.loader
 		fill(box, Object.keys(from.sizes).length ? parts(take, from.sizes, {}, other ? { mods: 'Looked up on Modrinth for this version.' } : {}) : h('p.dim', 'There is nothing to take in this folder.'))
 	}
-	const pick = choose(l.map(s => [s.path, s.name, [s.kind, s.mc].filter(Boolean).join(', ')]), '', p => show(p).catch(oops), { text: 'Pick an instance' })
+	const pick = choose(l.map(s => [s.path, s.name, [s.kind, s.mc].filter(Boolean).join(', ')]), '', p => show(p).catch(oops), { plain: true, text: 'Pick an instance' })
 	dialog({
 		title: 'Import into ' + i.name, icon: 'download', wide: true, body: [h('div.bar', pick, btn({ text: 'Another folder', icon: 'folder' }, async () => { const [p] = await call('pick', { kind: 'folder', title: 'Pick a game folder' }); if (p) await show(p) })), h('p.dim', { style: { 'margin-bottom': '.7em' } }, 'The other one stays as it is. Files with the same name are replaced here; worlds get another name.'), box],
 		buttons: [{ text: 'Cancel', kind: 'bare' }, { text: 'Import', kind: 'accent', do: () => { if (!from || !take.size) return false; store.job(call('import_take', { id: i.id, from: from.path, take: [...take] })).then(() => toast('Everything is there')).catch(oops) } }],

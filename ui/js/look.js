@@ -1,8 +1,11 @@
 // How the launcher looks: the same parts, names and values as the client's look (Customization > Client look), so that a look can go
 // from one to the other. What is not at its standard is kept in the setting "look".
-import { get, set, tell } from './store.js'
-import { call, src } from './ui.js'
+import * as store from './store.js'
+import { call, src, h } from './ui.js'
+import { player, drop } from './film.js'
 import * as sound from './sound.js'
+
+const { get, set, tell } = store
 
 /** Parts with a colour, a picture, corners and an outline: key -> [name, colour, corner, how solid it is when a theme is behind it]. Alphabetical. */
 export const PARTS = {
@@ -22,32 +25,53 @@ export const CHOICES = {
 	layoutPictures: ['screenshots', names('Drawn', ['theme', 'My theme'], ['screenshots', 'Newest screenshot'])],
 	menuSwitches: ['switch', names('Checkbox', 'Switch')],
 	'style.switchShape': ['round', names('Round', 'Slim', 'Square')],
+	'style.switchDetail': ['plain', names(['day', 'Day and night'], 'Depth', 'Glass', 'Glow', 'Neon', 'Plain', 'Symbols')],
 	'motion.hover': ['none', names('Glow', 'Grow', 'Lift', 'None', 'Pulse', ['running', 'Running light'], 'Shake', 'Shine')],
 	'motion.press': ['none', names('Bounce', 'Flash', 'None', ['push', 'Push in'], 'Ripple', 'Sparks', 'Wave')],
 	'motion.idle': ['none', names('Breathe', 'Float', 'None', ['running', 'Running light'], 'Shine')],
 	'motion.switch': ['slide', names('Bounce', 'Drop', 'Fade', 'None', 'Slide', 'Spring', 'Stretch', 'Wave')],
 	corners: ['rounded', names('Rounded', 'Sharp')],
-	font: ['pixel', [['anta', 'Anta'], ['caveat', 'Caveat'], ['cormorant', 'Cormorant'], ['exo2', 'Exo 2'], ['monoton', 'Monoton'], ['oxanium', 'Oxanium'], ['pixel', 'Pixel'], ['system', 'System']]],
 	instances: ['grid', names('Banners', 'Compact', 'Glass', 'Grid', 'List', 'Outlines', 'Table', 'Tiles')],
 }
 /** Where the navigation is: a bar at the top, if nothing else is said. */
 const FRAME = { launch_pad: 'rail', orbit: 'float', stage: 'rail' }
-const FONTS = { pixel: 'Pixel', anta: 'Anta', caveat: 'Caveat', cormorant: 'Cormorant', exo2: '"Exo 2"', monoton: 'Monoton', oxanium: 'Oxanium', system: '"Segoe UI"' }
+/** The fonts that come along, with the names they have in the client: [id, name, family]. Any font of the computer is "device:Its name". */
+export const FONTS = [['caveat', 'Caveat', 'Caveat'], ['cormorant', 'Cormorant Garamond', 'Cormorant'], ['exo2', 'Exo 2', '"Exo 2"'], ['monoton', 'Monoton', 'Monoton'], ['oxanium', 'Oxanium', 'Oxanium'], ['anta', 'Smooth', 'Anta'], ['uniform', 'Uniform', 'Uniform'], ['pixel', 'Vanilla', 'Pixel']]
+export const fontName = id => id.startsWith('device:') ? id.slice(7) : FONTS.find(f => f[0] === id)?.[1] || 'Vanilla'
+const faces = new Map()
+/** What to write for font-family. A font of the computer is asked for by its full name ("Arial Bold"), and by its family if that is none. */
+export function family(id) {
+	if (!id.startsWith('device:')) return FONTS.find(f => f[0] === id)?.[2] || 'Pixel'
+	const name = id.slice(7).replace(/["\\\n]/g, '')
+	if (!faces.has(name)) { const own = 'device-' + faces.size; faces.set(name, own); const f = new FontFace(own, `local("${name}")`); document.fonts.add(f); f.load().catch(() => {}) }
+	return `"${faces.get(name)}", "${name}"`
+}
 /** name: [least, most, standard, unit] */
 export const NUMBERS = { 'motion.strength': [30, 250, 100, '%'], animSpeed: [30, 250, 100, '%'], menuScale: [80, 150, 100, '%'], textScale: [80, 140, 100, '%'], themeShade: [0, 80, 0, '%'], themeBlur: [0, 20, 0, ' px'], panelBlur: [0, 20, 0, ' px'], 'sound.volume': [0, 100, 60, '%'] }
 
 // ---------- values ----------
 
 export const all = () => get('look', {})
+/** What the client has for something that looks and moves the same in both, as long as nothing else is picked here. */
+const TOGETHER = ['menuButtonShape', 'menuButtonStyle', 'menuSwitches', 'style.switchShape', 'style.switchDetail', 'animations', 'animSpeed', 'motion.hover', 'motion.press', 'motion.idle', 'motion.switch', 'motion.strength']
+export const together = () => get('likeClient', true)
+function ofClient(k) { return together() && TOGETHER.includes(k) ? read(k, store.info.client?.[k]) : undefined }
+export const fromTheClient = k => !(k in all()) && ofClient(k) !== undefined && ofClient(k) !== original(k)
 export function value(k) {
-	const v = all()[k]
+	let v = all()[k]
+	if (k === 'font') return typeof v !== 'string' ? 'pixel' : v === 'system' ? 'device:Segoe UI' : v.startsWith('device:') || FONTS.some(f => f[0] === v) ? v : 'pixel'
 	// (a choice that is not there any more, as an old layout, counts as none)
 	if (v !== undefined && !(CHOICES[k] && !CHOICES[k][1].some(x => x[0] === v))) return v
+	return ofClient(k) ?? original(k)
+}
+/** Without anything that was picked, here or in the client. */
+export function original(k) {
+	if (k === 'font') return 'pixel'
 	if (CHOICES[k]) return CHOICES[k][0]
 	if (NUMBERS[k]) return NUMBERS[k][2]
 	if (COLORS[k]) return solid(COLORS[k][1])
 	const [, part, what] = k.match(/^style\.(\w+)(?:\.(\w+))?$/) || []
-	if (PARTS[part]) return { undefined: solid(PARTS[part][1]), corner: PARTS[part][2], opacity: 100, picture: '', fit: 'fill', pictureOpacity: 60, zoom: 100, shade: 0, under: false, outline: 'original', outlineColor: solid('5A5A66'), outlineWidth: 1 }[what]
+	if (PARTS[part]) return { undefined: solid(PARTS[part][1]), corner: PARTS[part][2], opacity: 100, picture: '', fit: 'fill', pictureOpacity: ['knob', 'on', 'off'].includes(part) ? 100 : 60, zoom: 100, shade: 0, under: false, outline: 'original', outlineColor: solid('5A5A66'), outlineWidth: 1 }[what]
 	return k === 'animations' ? true : undefined
 }
 export function change(c, quiet) {
@@ -59,7 +83,17 @@ export function change(c, quiet) {
 	apply()
 	if (!quiet) tell('look', c)
 }
-function standardOf(k) { const keep = all(), had = k in keep, v = keep[k]; delete keep[k]; const d = value(k); if (had) keep[k] = v; return d }
+export const standardOf = k => ofClient(k) ?? original(k)
+/** Whether something else than the standard is picked for it. */
+export const changed = k => { const v = all()[k]; return v !== undefined && v !== standardOf(k) }
+/** A value as the client writes it, in ours; undefined when it is nothing we have. */
+function read(k, t) {
+	const s = original(k)
+	if (t === undefined || t === null || s === undefined) return undefined
+	const v = typeof s === 'number' ? Math.round(+t) : typeof s === 'boolean' ? FLAG[t] : String(t).includes(';') ? write(color(t)) : String(t).toLowerCase()
+	return v === undefined || Number.isNaN(v) || (CHOICES[k] && !CHOICES[k][1].some(x => x[0] === v)) ? undefined : v
+}
+const FLAG = { true: true, false: false }
 
 // ---------- colours: "fade;100;FFFFFF,4F8CFF" ----------
 
@@ -81,6 +115,9 @@ export function paint(c, a = 1) {
 /** How bright a colour looks, 0..1. */
 export function light(hex) { const f = i => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }; return .2126 * f(0) + .7152 * f(2) + .0722 * f(4) }
 
+/** The colour at a place (0..1) of it, as an animated one is there now. */
+export const first = c => '#' + c.colors[0]
+
 // ---------- putting it on ----------
 
 const pics = {}
@@ -90,14 +127,19 @@ export const themed = on => { if (on !== theme) { theme = on; apply() } }
 export function apply() {
 	const el = document.documentElement, s = el.style, v = {}, data = {}
 	let extra = ''
+	const films = {}, moves = value('animations')
 	const sharp = value('corners') === 'sharp'
-	const moving = (sel, c) => { if (c.mode === 'animated') extra += `${sel} { animation: flow ${(600 / c.speed).toFixed(2)}s steps(${Math.round(12000 / c.speed)}) infinite }\n` }
+	const moving = (sel, c) => { if (c.mode === 'animated') extra += `${sel} { animation: flow ${(300 / c.speed).toFixed(2)}s steps(${Math.round(9000 / c.speed)}) infinite }\n` }
 	for (const [k, [, , corner, alpha]] of Object.entries(PARTS)) {
 		const n = SHORT[k] || k, c = color(value('style.' + k)), o = value(`style.${k}.opacity`) / 100
-		v['--' + n] = paint(c, theme || o < 1 ? Math.min(1, alpha * o) : 1)
-		if (['button', 'card', 'field', 'panel', 'sidebar'].includes(k)) moving(k === 'button' ? '.btn:not(.accent):not(.bare)' : '.p-' + n, c)
+		const a = theme || o < 1 ? Math.min(1, alpha * o) : 1
+		v['--' + n] = paint(c, a)
+		// (where two colours are mixed, one of a fade has to do)
+		v[`--${n}-1`] = rgb(c.colors[0], a)
+		moving({ button: '.btn:not(.accent):not(.bare) > .face', hover: '.btn:hover > .face, .tile:hover, .inst:hover, .item:hover, .proj:hover', knob: '.sw i', on: '.sw.on', off: '.sw:not(.on)', selected: '.p-selected, #nav button.on, .gear button.on' }[k] || '.p-' + n, c)
 		if (!corner) continue
-		v['--r-' + n] = (sharp ? 0 : value(`style.${k}.corner`)) + 'px'
+		const shape = n === 'button' && value('menuButtonShape')
+		v['--r-' + n] = sharp || shape === 'sharp' ? '0px' : shape === 'pill' ? '2em' : value(`style.${k}.corner`) + 'px'
 		const line = value(`style.${k}.outline`)
 		v[`--${n}-lw`] = line === 'own' ? value(`style.${k}.outlineWidth`) + 'px' : line === 'original' && k === 'field' ? '1px' : '0px'
 		v[`--${n}-lc`] = line === 'own' ? rgb(color(value(`style.${k}.outlineColor`)).colors[0]) : line === 'original' && k === 'field' ? 'var(--line)' : 'transparent'
@@ -105,7 +147,10 @@ export function apply() {
 		if (name && !p) load(name)
 		if (p?.url) {
 			const fit = value(`style.${k}.fit`), zoom = value(`style.${k}.zoom`), shade = value(`style.${k}.shade`) / 100
-			v[`--${n}-pic`] = `${shade ? `linear-gradient(rgb(0 0 0 / ${shade}), rgb(0 0 0 / ${shade})), ` : ''}url("${p.url}") ${fit === 'tile' ? `0 0 / ${Math.round(p.width * zoom / 100)}px auto repeat` : 'center / ' + { fill: 'cover', whole: 'contain', stretch: '100% 100%' }[fit] + ' no-repeat'}`
+			// a video plays in the window and in the sidebar; on small things it is a moving picture
+			if (p.video && p.moving && moves && BIG[k]) { films[k] = { url: p.moving, fit, shade, po: value(`style.${k}.pictureOpacity`) / 100 }; data[n + 'film'] = '' }
+			const url = !BIG[k] && moves && p.moving || p.url
+			v[`--${n}-pic`] = `${shade ? `linear-gradient(rgb(0 0 0 / ${shade}), rgb(0 0 0 / ${shade})), ` : ''}url("${url}") ${fit === 'tile' ? `0 0 / ${Math.round(p.width * zoom / 100)}px auto repeat` : 'center / ' + { fill: 'cover', whole: 'contain', stretch: '100% 100%' }[fit] + ' no-repeat'}`
 			v[`--${n}-po`] = value(`style.${k}.pictureOpacity`) / 100
 			data[n + 'pic'] = ''
 		}
@@ -129,7 +174,7 @@ export function apply() {
 	v['--dialog'] = `color-mix(in srgb, #${panel} 88%, ${light(panel) > .4 ? '#FFF' : '#3A3A48'})`
 	v['--base'] = '#' + panel
 	if (light(panel) > .4) data.light = ''
-	v['--font'] = FONTS[value('font')] || 'Pixel'
+	v['--font'] = family(value('font'))
 	// dots of the pixel font on whole pixels of the screen, as long as no other size is wanted
 	const k = value('menuScale') / 100 * value('textScale') / 100, d = devicePixelRatio || 1
 	v['--scale'] = k === 1 && value('font') === 'pixel' && d % 1 ? Math.max(8, Math.round((16 * d - .01) / 8) * 8) / 16 / d : k
@@ -139,14 +184,14 @@ export function apply() {
 	v['--theme-blur'] = value('themeBlur')
 	v['--blur'] = value('panelBlur')
 	Object.assign(data, {
-		btn: value('menuButtonStyle').replace('_', ''), shape: sharp && value('menuButtonShape') === 'rounded' ? 'sharp' : value('menuButtonShape'), layout: value('menuLayout').replace('_', ''), switches: value('menuSwitches'), swshape: value('style.switchShape'),
-		hover: value('motion.hover'), press: value('motion.press'), idle: value('motion.idle'), flip: value('motion.switch'), font: value('font'),
+		btn: value('menuButtonStyle').replace('_', ''), shape: sharp && value('menuButtonShape') === 'rounded' ? 'sharp' : value('menuButtonShape'), layout: value('menuLayout').replace('_', ''), switches: value('menuSwitches'), swshape: value('style.switchShape'), swlook: value('style.switchDetail'),
+		hover: value('motion.hover'), press: value('motion.press'), idle: value('motion.idle'), flip: value('motion.switch'), font: value('font').split(':')[0],
 	})
 	data.frame = FRAME[value('menuLayout')] || 'top'
 	// some layouts have a Play button of their own colour, until an accent is picked
 	if (value('accent') === solid(COLORS.accent[1]) && data.btn === 'filled') data.plain = ''
 	if (data.btn === 'filled') delete data.btn
-	if (!value('animations')) data.still = ''
+	if (!moves) data.still = ''
 	if (value('panelBlur') && theme) data.blur = ''
 	for (const [n, x] of Object.entries(v)) if (s.getPropertyValue(n) !== String(x)) s.setProperty(n, x)
 	for (const n of Object.keys(el.dataset)) if (!(n in data)) delete el.dataset[n]
@@ -154,13 +199,38 @@ export function apply() {
 	const st = document.getElementById('moving') || document.head.appendChild(Object.assign(document.createElement('style'), { id: 'moving' }))
 	if (extra) extra += '@keyframes flow { to { background-position: -200% 0 } }'
 	if (st.textContent !== extra) st.textContent = extra
+	for (const k in BIG) film(k, films[k])
 	sound.setup(all())
 }
+store.on('client', c => { if (TOGETHER.some(k => k in c)) apply() })
+store.on('settings', c => { if ('likeClient' in c) { apply(); tell('look', { redraw: true }) } })
 matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => apply())
 
 async function load(name) {
 	pics[name] = { url: '' }
-	try { const p = await call('look_picture', { name }); pics[name] = { url: src(p.file), width: p.width }; apply() } catch { /* it is gone: the colour shows */ }
+	try {
+		const p = await call('look_picture', { name })
+		const me = pics[name] = { url: src(p.file), width: p.width, video: p.video }
+		apply()
+		// made once; until then, or without ffmpeg, its first picture is there
+		if (p.video) { me.moving = src(await store.job(call('look_moving', { name }))); apply() }
+	} catch { /* it is gone: the colour shows */ }
+}
+
+const BIG = { panel: 'main', sidebar: 'side' }, playing = {}
+/** The video behind the window or the sidebar. */
+function film(k, f) {
+	const now = playing[k]
+	if (now && now.src !== f?.url) { drop(now.v); now.v.remove(); delete playing[k] }
+	if (!f) return
+	const v = playing[k]?.v || player(f.url)
+	v.style.cssText = `object-fit:${{ whole: 'contain', stretch: 'fill' }[f.fit] || 'cover'};opacity:${f.po};filter:${f.shade ? `brightness(${1 - f.shade})` : 'none'}`
+	if (playing[k]) return
+	playing[k] = { src: f.url, v }
+	v.className = 'partfilm'
+	v.setAttribute('aria-hidden', 'true')
+	document.getElementById(BIG[k]).prepend(v)
+	v.play().catch(() => {})
 }
 
 // ---------- ready looks ----------
@@ -186,27 +256,32 @@ export const READY = [
 	make('Soft', '1F1B26,26212E,322C3C,3A3346,443C52,443B54,16131B', [130, 130, 100, 100, 100, 100, 100], '3E374A,7D7290,B2A8C2,857A98', { menuButtonShape: 'pill', ...corners(14, 14, 10, 8, 8), accent: solid('9A6AD8'), 'style.on': solid('9A6AD8'), 'style.off': solid('5A5068') }),
 ]
 /** A look is only how things are coloured and shaped: never the layout, sizes, fonts, motion or sounds. */
-export const part = k => (k.startsWith('style.') && k !== 'style.switchShape' && standardOf(k) !== undefined) || ['accent', 'clientText', 'corners', 'menuButtonShape', 'menuButtonStyle'].includes(k)
-export const now = (l = all()) => Object.fromEntries(Object.entries(l).filter(([k]) => part(k)))
-export function use(look) { const c = {}; for (const k of Object.keys(all())) if (part(k)) c[k] = null; change({ ...c, ...look }) }
-export const same = (a, b) => { const k = Object.keys(a); return k.length === Object.keys(b).length && k.every(x => String(a[x]) === String(b[x])) }
+export const part = k => (k.startsWith('style.') && !k.startsWith('style.switch') && original(k) !== undefined) || ['accent', 'clientText', 'corners', 'menuButtonShape', 'menuButtonStyle'].includes(k)
+/** The look as it is, also what comes from the client. */
+export const now = () => Object.fromEntries([...new Set([...Object.keys(all()), 'menuButtonShape', 'menuButtonStyle'])].filter(k => part(k) && value(k) !== original(k)).map(k => [k, value(k)]))
+export function use(look) {
+	const c = {}
+	for (const k of Object.keys(all())) if (part(k)) c[k] = null
+	// what the look leaves as it was made is not what the client has
+	for (const k of TOGETHER) if (part(k) && !(k in look)) c[k] = original(k)
+	change({ ...c, ...look })
+}
+const plain = l => Object.entries(l).filter(([k, v]) => v !== original(k))
+export const same = (a, b) => { const x = plain(a); return x.length === plain(b).length && x.every(([k, v]) => String(v) === String(b[k])) }
 
 // ---------- between the launcher and the client ----------
 
 /** What the two have in common. Sizes of text and menus, fonts, layouts and sounds are each one's own. */
-const SHARED = k => part(k) || ['menuSwitches', 'style.switchShape', 'animations', 'animSpeed', 'motion.hover', 'motion.press', 'motion.idle', 'motion.switch', 'motion.strength'].includes(k)
-const FLAG = { true: true, false: false }
+const SHARED = k => part(k) || TOGETHER.includes(k)
 export async function fromClient(client) {
 	const c = {}
 	for (const k of Object.keys(all())) if (SHARED(k)) c[k] = null
 	const pictures = []
 	for (const [k, t] of Object.entries(client)) {
-		if (!SHARED(k) || standardOf(k) === undefined) continue
-		const s = standardOf(k)
-		let v = typeof s === 'number' ? Math.round(+t) : typeof s === 'boolean' ? FLAG[t] : String(t).includes(';') ? write(color(t)) : String(t).toLowerCase()
-		if (v === undefined || Number.isNaN(v) || (CHOICES[k] && !CHOICES[k][1].some(x => x[0] === v))) continue
-		if (k.endsWith('.picture')) { v = String(t); if (!v) continue; pictures.push(v) }
-		c[k] = v
+		if (!SHARED(k)) continue
+		if (k.endsWith('.picture')) { if (t) { c[k] = String(t); pictures.push(String(t)) } continue }
+		const v = read(k, t)
+		if (v !== undefined) c[k] = v
 	}
 	// (corners of the client are for its smaller menus)
 	if (pictures.length) await call('look_take', { names: pictures })
@@ -215,7 +290,7 @@ export async function fromClient(client) {
 /** Settings for the client that make it look like the launcher; what is at its standard is taken out. */
 export async function toClient(client) {
 	const c = {}
-	for (const k of Object.keys(client)) if (SHARED(k)) c[k] = null
+	for (const k of Object.keys(client)) if (SHARED(k) && !(k in all()) && ofClient(k) === undefined && !(TOGETHER.includes(k) && read(k, client[k]) === undefined)) c[k] = null
 	const pictures = []
 	for (const [k, v] of Object.entries(all())) if (SHARED(k)) { c[k] = typeof v === 'boolean' || typeof v === 'number' ? String(v) : v; if (k.endsWith('.picture') && v) pictures.push(v) }
 	if (pictures.length) await call('look_send', { names: pictures })

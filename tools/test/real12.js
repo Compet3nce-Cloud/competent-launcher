@@ -15,7 +15,7 @@
 			ok(l, document.querySelector('.scene')?.dataset.scene === l && /My Client/.test(document.querySelector('.scene').innerHTML) && !!document.querySelector('.scene .play, .mcfoot .play'), document.getElementById('page').textContent.slice(0, 100)); await say('SHOT ' + l); await wait(1300)
 		}
 		look.change({ menuLayout: 'mini' }); await wait(1200); const small = size(); ok('mini is small', small[0] < 460 && small[1] < 680, small); await say('SHOT mini'); await wait(1300)
-		app.go('settings', 'general'); await wait(1000); ok('large again', Math.abs(size()[0] - first[0]) < 4 && Math.abs(size()[1] - first[1]) < 4, [first, size()])
+		app.go('settings', 'launcher'); await wait(1000); ok('large again', Math.abs(size()[0] - first[0]) < 4 && Math.abs(size()[1] - first[1]) < 4, [first, size()])
 		app.go('instances'); await wait(1000); ok('small again', size()[0] < 460, size()); await wait(900)
 		const s = (await I('start_info')).settings; ok('the small size is not kept', !(s['window.w'] < 900), [s['window.w'], s['window.h']])
 		look.change({ menuLayout: 'lobby' }); await wait(1000); ok('another layout is large', Math.abs(size()[0] - first[0]) < 4, size())

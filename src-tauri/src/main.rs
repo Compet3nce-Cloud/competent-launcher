@@ -4,6 +4,7 @@ mod account;
 mod background;
 mod client;
 mod content;
+mod fonts;
 mod game;
 mod import;
 mod instances;
@@ -372,9 +373,22 @@ async fn skin_export(id: String, to: PathBuf) -> R<()> { work(move || { let s = 
 // ---------- pictures on parts of the look ----------
 
 #[tauri::command]
-async fn look_picture(app: AppHandle, name: String) -> R { work(move || { let (file, width) = looks::picture(&name)?; let _ = app.asset_protocol_scope().allow_file(&file); Ok(json!({"file": file, "width": width})) }).await }
+async fn look_picture(app: AppHandle, name: String) -> R { work(move || { let (file, width) = looks::picture(&name)?; let _ = app.asset_protocol_scope().allow_file(&file); Ok(json!({"file": file, "width": width, "video": looks::is_video(&name)})) }).await }
 #[tauri::command]
-async fn look_save(part: String, image: PathBuf, crop: Option<media::Crop>) -> R<String> { work(move || looks::save(&part, &image, crop)).await }
+fn look_moving(app: AppHandle, name: String) -> u64 { task::start("preview", "Video of the look", None, move |t| async move { let f = looks::moving(&t, &name).await?; let _ = app.asset_protocol_scope().allow_file(&f); Ok(json!(f)) }) }
+#[tauri::command]
+fn look_save(item: looks::Save) -> u64 { task::start("save", "Look", None, move |t| async move { Ok(json!(looks::save(&t, item).await?)) }) }
+#[tauri::command]
+fn look_edit(app: AppHandle, name: String) -> u64 {
+    task::start("edit", "Editor", None, move |t| async move {
+        let v = looks::edit(&t, &name).await?;
+        for p in [&v["video"]["path"], &v["image"]] { if let Some(p) = p.as_str() { let _ = app.asset_protocol_scope().allow_file(p); } }
+        Ok(v)
+    })
+}
+/// The fonts that are installed on this computer, by the names the client uses for them.
+#[tauri::command]
+async fn fonts() -> R<Vec<String>> { work(|| Ok(fonts::names())).await }
 #[tauri::command]
 async fn look_take(names: Vec<String>) -> R<()> { work(move || looks::take(&names)).await }
 #[tauri::command]
@@ -488,7 +502,7 @@ fn main() {
             content_list, content_toggle, content_remove, content_add, content_install, content_updates, content_projects, mods_check, mods_plan, mods_apply,
             worlds, world_delete, world_backup, servers, server_set, server_ping, logs, log_read, media_list, media_small, media_delete, media_rename, media_show,
             search, project, projects, categories, project_versions, minecraft_versions, loader_versions, pack_info,
-            lib_list, lib_thumb, lib_still, lib_preview, lib_save, lib_edit, lib_rename, lib_delete, skin_save, skin_slim, skin_export, look_picture, look_save, look_take, look_send, vanilla_apply,
+            lib_list, lib_thumb, lib_still, lib_preview, lib_save, lib_edit, lib_rename, lib_delete, skin_save, skin_slim, skin_export, fonts, look_edit, look_moving, look_picture, look_save, look_take, look_send, vanilla_apply,
             tools, tools_get, video_open, video_youtube, video_playable,
             saved_list, saved_restore, saved_forget, sync_now, lib_gather, account_look, import_sources, import_look, import_take, import_cosmetics
         ])

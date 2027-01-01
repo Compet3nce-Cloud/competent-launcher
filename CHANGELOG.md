@@ -2,6 +2,18 @@
 
 A big update raises the second number, a small one the third.
 
+## 0.14.11 - 2027-01-01
+- Settings have a new order: one list on the left with everything in it, a search, and only what matters on each page. The rest is under More options.
+- Every setting of the look has an arrow back to the original, and Reset can be undone.
+- Buttons, switches and everything that moves are as in Competent Client, with the same styles, shapes, effects and speeds. They follow what is set in the client until something else is picked.
+- The client's font editor is in the launcher, with every font of the computer.
+- The client's colour editor is in the launcher: solid, fade and animated colours with your own presets.
+- The client's picture and video editor is in the launcher: an image, a video file or a YouTube video, with trim, crop, sound and a preview of how it will look.
+- Videos now work on every part of the look, too. Small parts show the first minute.
+- New designs for switches: Day and night, Depth, Glass, Glow, Neon and Symbols.
+- The page of an instance has its name, version and Play on top, so there is more room for the mods.
+- Small windows: nothing in the navigation is cut off any more when an update is ready.
+
 ## 0.13.11 - 2027-01-01
 - The figure shows the second layer of a skin as the game does: half see-through pixels let the skin under them through, and the inside of the layer shows through its gaps.
 - The undersides of the head, arms, legs and body are there again. Before, you could look through them from below.

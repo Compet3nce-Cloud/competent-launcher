@@ -33,7 +33,7 @@
 		app.go('cosmetics', 'wardrobe'); await wait(1500); await shot('wardrobe'); say('     wardrobe ' + await frames(2000))
 		app.go('cosmetics', 'themes'); await wait(1200); await shot('themes')
 		app.go('discover', 'mod'); await wait(2000); say('     pictures ' + await loaded()); await shot('discover'); app.go('project', 'sodium'); await wait(2000); say('     pictures ' + await loaded()); await shot('project')
-		app.go('instance', id, 'mod'); await wait(1200); await shot('mods'); app.go('settings', 'customization'); await wait(800); await shot('customization'); app.go('instances'); await wait(600); [...document.querySelectorAll('#bar .btn')].find(b => b.textContent === 'New instance').click(); await wait(900); await shot('new instance'); document.querySelectorAll('#layers > *').forEach(x => x.remove())
+		app.go('instance', id, 'mod'); await wait(1200); await shot('mods'); app.go('settings', 'looks'); await wait(800); await shot('customization'); app.go('instances'); await wait(600); [...document.querySelectorAll('#bar .btn')].find(b => b.textContent === 'New instance').click(); await wait(900); await shot('new instance'); document.querySelectorAll('#layers > *').forEach(x => x.remove())
 	})
 	await part('play', async () => {
 		await store.set({ whilePlaying: 'keep' }); await store.flush(); await J('inst_play', { id, world: null, server: null }); let s, seen = false; for (let i = 0; i < 60; i++) { await wait(500); s = (await I('inst_state', { id })).state; if (s === 'running') seen = true; else if (seen) break } ok('ran and ended', seen && !s); await wait(2500); ok('changes in the game are saved', (await I('client_get'))['zoom.enabled'] === 'true')

@@ -187,6 +187,20 @@ export class Doll {
 		this.put(name, c, !pixels)
 		this.draw()
 	}
+	/** A cape or shield from a picture or video that is still being edited: as it is now. */
+	from(name, m, crop, ratio) {
+		if (this.over || !this.g) return
+		const c = this.live ||= document.createElement('canvas'), W = m.videoWidth || m.naturalWidth, H = m.videoHeight || m.naturalHeight
+		if (!W) return
+		c.height = 256
+		c.width = Math.round(256 * ratio)
+		const x = c.getContext('2d')
+		x.fillStyle = '#000'
+		x.fillRect(0, 0, c.width, 256)
+		if (crop.fit) { const k = Math.min(c.width / W, 256 / H); x.drawImage(m, (c.width - W * k) / 2, (256 - H * k) / 2, W * k, H * k) } else x.drawImage(m, crop.x * W, crop.y * H, crop.width * W, crop.height * H, 0, 0, c.width, 256)
+		this.put(name, c, true)
+		this.draw()
+	}
 	draw() {
 		const g = this.g
 		if (!g || !this.parts) return

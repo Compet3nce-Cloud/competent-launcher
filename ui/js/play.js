@@ -144,7 +144,7 @@ export async function create(o = {}) {
 	const why = () => !known.includes(plan.mc) ? `There is no client for Minecraft ${plan.mc || '…'} yet. It exists for ${known.join(', ')}.` : plan.loader !== 'fabric' ? 'The client needs Fabric.' : null
 
 	// icon and name, which every kind has
-	const pic = h('button.btn.square.mv', { type: 'button', hint: 'Icon', style: { width: '3.6em', height: '3.6em', padding: 0, overflow: 'hidden' } })
+	const pic = h('button.iconpick.mv', { type: 'button', hint: 'Icon' })
 	const drawPic = () => fill(pic, plan.icon ? h('img', { src: src(plan.icon), style: { width: '100%', height: '100%', 'object-fit': 'cover' } }) : icon('image'))
 	pic.onclick = async () => { const [f] = await call('pick', { kind: 'picture', title: 'Pick an icon' }); if (f) { plan.icon = f; drawPic() } }
 	drawPic()

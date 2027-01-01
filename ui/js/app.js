@@ -1,11 +1,12 @@
 // The window: navigation, the bar above the page, running work, search.
-import { h, icon, btn, call, listen, fill, menu, dialog, field, toast, oops, src, closeMenu, size, loaderName } from './ui.js'
+import { h, icon, btn, segments, call, listen, fill, glide, ghost, menu, dialog, field, toast, oops, src, closeMenu, size, loaderName } from './ui.js'
 import * as store from './store.js'
 import * as look from './look.js'
 import * as theme from './theme.js'
 import { startGame, create, instanceMenu } from './play.js'
 import { misfit } from './fix.js'
 import * as update from './update.js'
+import * as editor from './editor.js'
 import { face, backdrop } from './art.js'
 
 /** The sections: the instances, then the others A to Z: [id, name, icon, [[id, name, icon]]] */
@@ -13,14 +14,14 @@ const NAV = [
 	['instances', 'Instances', 'box', []],
 	['cosmetics', 'Cosmetics', 'shirt', [['themes', 'Themes', 'palette'], ['wardrobe', 'Wardrobe', 'shirt']]],
 	['media', 'Media', 'image', [['replays', 'Replays', 'film'], ['screenshots', 'Screenshots', 'camera']]],
-	['settings', 'Settings', 'gear', [['customization', 'Customization', 'sliders'], ['game', 'Game', 'play'], ['general', 'General', 'gear'], ['saved', 'Saved settings', 'save']]],
+	['settings', 'Settings', 'gear', []],
 ]
 const PAGES = { instances: () => import('./pages/home.js'), instance: () => import('./pages/instance.js'), discover: () => import('./pages/discover.js'), project: () => import('./pages/project.js'), cosmetics: () => import('./pages/cosmetics.js'), media: () => import('./pages/media.js'), settings: () => import('./pages/settings.js') }
 
 const $ = id => document.getElementById(id)
 const bar = $('bar'), page = $('page'), side = $('side')
 const history = [], keep = new Map()
-let at = -1, here, ctx
+let at = -1, here, ctx, risen
 
 // ---------- going somewhere ----------
 
@@ -53,18 +54,25 @@ async function open(to, quiet) {
 		later: f => off.push(f),
 		end: () => { for (const f of off) f(); me.drop = null },
 		head: (name, crumbs = [], ...actions) => { fill(crumb, crumbs.flatMap((c, i) => [i ? h('span', '/') : null, c.to ? h('button', { type: 'button', onclick: () => go(...c.to) }, c.text) : h('span', c.text || c)])); title.textContent = name; fill(actionsBox, actions); document.title = name + ' - Competent Launcher' },
+		/** A picture before the name, and what there is to know after it. */
+		lead: (pic, ...facts) => { fill(leadBox, pic); fill(factsBox, facts) },
 		drop: null, el: page,
 	}
 	if (to[0] !== 'instance' && to[0] !== 'project' && to[1]) store.set({ ['last.' + to[0]]: to[1] })
 	nav()
+	tabs()
 	try {
 		const m = await PAGES[to[0]]()
 		if (ctx !== me) return
+		if (to[0] !== 'instance') me.lead()
 		const el = await m.page(me, ...to.slice(1))
 		if (ctx !== me) return
 		await place(to)
 		if (ctx !== me) return
-		fill(page, tabs(), el)
+		// settings stay where they are, and only their page changes
+		if (page.firstElementChild !== el || page.childElementCount !== 1) fill(page, el)
+		page.classList.remove('fresh')
+		if (!quiet) { void page.offsetWidth; page.classList.add('fresh'); clearTimeout(risen); risen = setTimeout(() => page.classList.remove('fresh'), 700) }
 		me.shown?.()
 		page.scrollTop = quiet && same(from?.slice(0, 2), to.slice(0, 2)) ? keep.get(from.join('/')) || 0 : keep.get(to.join('/')) || 0
 	} catch (e) { if (ctx === me) { console.error(e); fill(page, h('div.empty', icon('warn'), h('p', String(e?.message || e)), btn({ text: 'Try again', icon: 'refresh' }, reload))) } }
@@ -83,18 +91,22 @@ async function place(to) {
 
 // ---------- the bar ----------
 
-const crumb = h('div.crumb'), title = h('h1'), actionsBox = h('div.side')
+const crumb = h('div.crumb'), title = h('h1'), tabsBox = h('div.tabs'), leadBox = h('div.lead'), factsBox = h('div.facts2', { 'data-tauri-drag-region': '' }), actionsBox = h('div.side')
 const backB = h('button', { type: 'button', hint: 'Back', 'aria-label': 'Back', onclick: () => back() }, icon('back')), nextB = h('button', { type: 'button', hint: 'Forward', 'aria-label': 'Forward', onclick: () => back(1) }, icon('forward'))
 function arrows() { backB.disabled = at < 1; nextB.disabled = at >= history.length - 1 }
-bar.append(h('div.arrows', backB, nextB), h('div', { style: { 'min-width': 0 }, 'data-tauri-drag-region': '' }, crumb, title), actionsBox)
+bar.append(h('div.arrows', backB, nextB), leadBox, h('div.named', { style: { 'min-width': 0 }, 'data-tauri-drag-region': '' }, crumb, title), h('div.mid', { 'data-tauri-drag-region': '' }, tabsBox, factsBox), actionsBox)
 addEventListener('mouseup', e => { if (e.button === 3) back(); if (e.button === 4) back(1) })
 
 // ---------- navigation ----------
 
 const navBox = h('nav', { id: 'nav', 'aria-label': 'Sections' }), faces = h('div', { id: 'faces' }), foot = h('div.foot')
+const tops = NAV.map(([id, name, ic]) => h('button.top.to-' + id, { type: 'button', hint: name, 'aria-label': name, onclick: () => go(id) }, icon(ic), h('span', name)))
+navBox.append(...tops)
+const navMark = glide(navBox)
 function nav() {
 	const section = { instance: 'instances', project: 'instances', discover: 'instances' }[here[0]] || here[0], l = look.value('menuLayout')
-	fill(navBox, NAV.map(([id, name, ic]) => h('button.top', { type: 'button', class: (section === id ? 'on ' : '') + 'to-' + id, hint: name, 'aria-label': name, 'aria-current': section === id ? 'page' : null, onclick: () => go(id) }, icon(ic), h('span', name))))
+	NAV.forEach(([id], i) => { const on = id === section; tops[i].classList.toggle('on', on); if (on) tops[i].setAttribute('aria-current', 'page'); else tops[i].removeAttribute('aria-current') })
+	navMark()
 	// in the layout Stage the instances themselves are the navigation
 	faces.hidden = l !== 'stage'
 	if (l !== 'stage') return fill(faces)
@@ -102,11 +114,12 @@ function nav() {
 	fill(faces, store.recent().map(i => h('button', { type: 'button', hint: i.name, 'aria-label': i.name, class: (i.id === now ? 'on ' : '') + (i.state === 'running' ? 'run' : ''), onclick: () => { store.choose(i.id); go('instances') }, oncontextmenu: e => { e.preventDefault(); instanceMenu(e, i) } }, face(i))))
 	faces.scrollTop = top
 }
-/** The pages of a section stand above the page. */
+/** The pages of a section stand in the bar, beside its name. */
+let tabsOf, tabsSet
 function tabs() {
-	const n = NAV.find(n => n[0] === here[0])
-	if (!n || n[3].length < 2) return null
-	return h('div.tabs.nav', h('div.seg.p-field', n[3].map(([id, name, ic]) => h('button', { type: 'button', class: here[1] === id ? 'on' : '', onclick: () => go(n[0], id) }, icon(ic), name))))
+	const n = NAV.find(n => n[0] === here[0] && n[3].length > 1)
+	if (tabsOf !== n) { tabsOf = n; tabsSet = n && segments(n[3].map(([id, name, ic]) => [id, name, ic]), here[1], v => go(n[0], v), { label: n[1] }); fill(tabsBox, tabsSet) }
+	tabsSet?.set(here[1])
 }
 side.append(h('div.logo', { 'data-tauri-drag-region': '' }, h('img', { src: 'img/logo.png', alt: 'Competent Launcher' })), h('button.find.p-field', { type: 'button', hint: 'Search', 'aria-label': 'Search', onclick: () => palette() }, icon('search'), h('span', '\u00a0Search…'), h('kbd', 'Ctrl K')), h('button.find.all.p-field', { type: 'button', hint: 'All instances', 'aria-label': 'All instances', onclick: () => go('instances', 'all') }, icon('grid')), h('button.find.new.p-field', { type: 'button', hint: 'New instance', 'aria-label': 'New instance', onclick: () => create() }, icon('plus')), faces, navBox, foot)
 side.classList.add('p-side')
@@ -152,11 +165,11 @@ function footer() {
 // ---------- search everything: Ctrl K ----------
 
 export function palette(start = '') {
-	if (document.querySelector('.find-box')) return
+	if (document.querySelector('.veil:not(.ghost) .find-box')) return
 	const veil = h('div.veil'), hits = h('div.hits')
 	const f = field({ icon: 'search', placeholder: 'Search instances, pages, settings…', value: start, live: draw })
 	let list = [], cur = 0
-	const close = () => veil.remove()
+	const close = () => ghost(veil)
 	const all = [
 		...store.instances.map(i => ({ text: i.name, small: 'Instance', words: i.mc + ' ' + i.loader, pic: i, do: () => go('instance', i.id) })),
 		...store.instances.filter(i => !i.waiting).map(i => ({ text: 'Play ' + i.name, small: 'Start', icon: 'play', late: true, do: () => startGame(i.id) })),
@@ -165,7 +178,7 @@ export function palette(start = '') {
 		{ text: 'New instance', small: 'Instances', icon: 'plus', do: () => create() },
 		...look.READY.map(l => ({ text: l.name + ' look', small: 'Look', icon: 'palette', late: true, do: () => look.use(l.look) })),
 		...store.known('themes').map(t => ({ text: t.name, small: 'Theme', icon: 'image', late: true, do: () => go('cosmetics', 'themes') })),
-		...SETTINGS.map(([text, small, ...to]) => ({ text, small, icon: 'sliders', late: true, do: () => go(...to) })),
+		...settingsIndex.map(x => ({ ...x, late: true })),
 	]
 	function draw() {
 		const w = f.input.value.toLowerCase().trim().split(/\s+/).filter(Boolean)
@@ -189,12 +202,9 @@ export function palette(start = '') {
 	draw()
 	f.input.focus()
 }
-/** Settings that can be searched: [name, where, page...] */
-const SETTINGS = [
-	['Accent colour', 'Customization', 'settings', 'customization', 'colors'], ['Animations', 'Customization', 'settings', 'customization', 'motion'], ['Button shape and style', 'Customization', 'settings', 'customization', 'buttons'], ['Button sounds', 'Customization', 'settings', 'customization', 'sounds'],
-	['Font', 'Customization', 'settings', 'customization', 'text'], ['Layout', 'Customization', 'settings', 'customization', 'layout'], ['Pictures on parts', 'Customization', 'settings', 'customization', 'parts'], ['Switches', 'Customization', 'settings', 'customization', 'switches'],
-	['Modrinth App', 'Game', 'settings', 'game'], ['Close to the tray', 'General', 'settings', 'general'], ['Controls', 'General', 'settings', 'general'], ['Updates', 'General', 'settings', 'general'],
-]
+/** Every setting can be searched; the list comes from the pages themselves, once there is time. */
+let settingsIndex = []
+const learn = () => (window.requestIdleCallback || setTimeout)(async () => { try { settingsIndex = (await import('./pages/settings.js')).index() } catch (e) { console.warn(e) } })
 
 // ---------- keys ----------
 
@@ -214,7 +224,7 @@ addEventListener('keydown', e => {
 	const k = keyName(e)
 	// the window is not a web page: no printing, no finding, no reloading
 	if (['F3', 'F5', 'F7', 'Ctrl+R', 'Ctrl+P', 'Ctrl+F', 'Ctrl+G', 'Ctrl+U', 'Ctrl+S', 'Ctrl+Shift+R'].includes(k)) e.preventDefault()
-	if (!k || e.defaultPrevented && k !== 'F5' || document.querySelector('.veil') || e.target.closest?.('[data-keys]')) return
+	if (!k || e.defaultPrevented && k !== 'F5' || document.querySelector('.veil:not(.ghost)') || e.target.closest?.('[data-keys]')) return
 	const typing = ['INPUT', 'TEXTAREA'].includes(e.target.tagName)
 	for (const id in KEYS) if (keyOf(id) === k) { if (typing && !/^(Ctrl|Alt|F\d)/.test(k)) return; e.preventDefault(); KEYS[id][2](); return }
 	if (k === 'Ctrl+F') page.querySelector('.field input')?.focus()
@@ -226,11 +236,13 @@ document.addEventListener('dragstart', e => e.preventDefault())
 // ---------- files dropped on the window ----------
 
 let dropBox
-listen('tauri://drag-enter', () => { if (!document.querySelector('.veil') || ctx?.dropOver) { dropBox?.remove(); dropBox = h('div.drop', h('span', ctx?.dropText || 'Drop a modpack (.mrpack) to add it')); document.body.append(dropBox) } })
+listen('tauri://drag-enter', () => { if (!document.querySelector('.veil:not(.ghost)') || ctx?.dropOver || document.querySelector('.dialog.media')) { dropBox?.remove(); dropBox = h('div.drop', h('span', document.querySelector('.dialog.media') ? 'Drop a picture or video' : ctx?.dropText || 'Drop a modpack (.mrpack) to add it')); document.body.append(dropBox) } })
 listen('tauri://drag-leave', () => { dropBox?.remove() })
 listen('tauri://drag-drop', async e => {
 	dropBox?.remove()
 	const files = e.paths || []
+	if (files.length && editor.take(files)) return
+	if (document.querySelector('.veil:not(.ghost)')) return
 	const packs = files.filter(f => /\.mrpack$/i.test(f)), rest = files.filter(f => !/\.mrpack$/i.test(f))
 	try { if (packs.length) create({ file: packs[0] }); else if (rest.length && ctx?.drop) await ctx.drop(rest); else if (rest.length) toast('This page can’t use these files') } catch (x) { oops(x) }
 })
@@ -268,6 +280,7 @@ async function start() {
 		// shown once there is something to see
 		requestAnimationFrame(() => requestAnimationFrame(() => call('window_ready')))
 		theme.start().catch(oops)
+		setTimeout(learn, 1500)
 		update.news()
 		await first
 		if (!store.get('welcomed')) (await import('./pages/welcome.js')).welcome()
