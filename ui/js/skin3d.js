@@ -131,7 +131,7 @@ export class Doll {
 		this.draw()
 	}
 	/** A cape or shield: its picture, cut to the shape of the part (w : h), or nothing. */
-	async cover(name, url, crop, ratio) {
+	async cover(name, url, crop, ratio, pixels) {
 		const want = this['want' + name] = {}
 		if (!url) { this.put(name, null); return this.draw() }
 		const i = await load(url)
@@ -140,11 +140,12 @@ export class Doll {
 		c.height = 256
 		c.width = Math.round(256 * ratio)
 		const x = c.getContext('2d'), W = i.naturalWidth, H = i.naturalHeight
+		x.imageSmoothingEnabled = !pixels
 		x.fillStyle = '#000'
 		x.fillRect(0, 0, c.width, 256)
 		if (crop && !crop.fit) x.drawImage(i, crop.x * W, crop.y * H, crop.width * W, crop.height * H, 0, 0, c.width, 256)
 		else { const k = (crop?.fit ? Math.min : Math.max)(c.width / W, 256 / H); x.drawImage(i, (c.width - W * k) / 2, (256 - H * k) / 2, W * k, H * k) }
-		this.put(name, c, true)
+		this.put(name, c, !pixels)
 		this.draw()
 	}
 	draw() {

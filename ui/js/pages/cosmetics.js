@@ -57,6 +57,7 @@ async function applyVanilla() {
 
 let place = 'launcher'
 async function themes(ctx) {
+	call('lib_gather').catch(oops)
 	await store.items('themes')
 	const body = h('div')
 	const draw = () => {
@@ -91,19 +92,21 @@ const CLIENT_KEY = { capes: 'capeChoice', shields: 'shields.shield', skins: 'war
 let side = 'client', part = 'capes'
 
 async function wardrobe(ctx) {
+	call('lib_gather').catch(oops)
 	await Promise.all(Object.keys(pretty).map(k => store.items(k)))
 	const canvas = h('canvas'), figure = h('div'), body = h('div')
 	const worn = k => side === 'client' ? store.client(CLIENT_KEY[k]) || '' : k === 'shields' ? store.get('vanilla.shield', '') : k === 'skins' ? store.get('vanilla.skin', '') : ''
 	const own = (k, v) => k === 'skins' ? v : v.startsWith('custom/') ? v.slice(7) : side === 'vanilla' ? v : ''
 	const item = k => store.known(k).find(i => i.id === own(k, worn(k)))
-	let doll
+	let doll, me = null
 	const dress = async () => {
 		const s = item('skins')
 		doll ||= new Doll(canvas, { still: !look.value('animations') })
 		if (!doll.g) return
 		const still = async i => i ? src(await call('lib_still', { kind: i.kind, id: i.id }), i.time) : null
+		const cape = worn('capes'), mine = side === 'vanilla' || !cape || cape === 'vanilla' ? me?.cape : null
 		const c = side === 'client' ? item('capes') : null, h1 = item('shields')
-		await Promise.all([doll.skin(skinUrl(s), !!s?.slim), still(c).then(u => doll.cover('cape', u, c?.video ? null : c?.crop, 10 / 16)), still(h1).then(u => doll.cover('shield', u, h1?.video ? null : h1?.crop, .5))]).catch(oops)
+		await Promise.all([doll.skin(s || !me?.skin ? skinUrl(s) : src(me.skin), !!(s || me)?.slim), c || !mine ? still(c).then(u => doll.cover('cape', u, c?.video ? null : c?.crop, 10 / 16)) : doll.cover('cape', src(mine), { x: 1 / 64, y: 1 / 32, width: 10 / 64, height: 16 / 32 }, 10 / 16, true), still(h1).then(u => doll.cover('shield', u, h1?.video ? null : h1?.crop, .5))]).catch(oops)
 	}
 	const put = async (k, v) => {
 		try {
@@ -113,18 +116,20 @@ async function wardrobe(ctx) {
 		draw()
 		dress()
 	}
+	// how the account looks, in the tile for it
+	const face = () => { const e = h('span', { style: { display: 'contents' } }, icon('user')); if (me?.skin) front(src(me.skin), me.slim).then(c => { c.style.cssText = 'height:92%;image-rendering:pixelated'; fill(e, c) }).catch(() => {}); return e }
 	const draw = () => {
 		const kinds = side === 'client' ? ['capes', 'shields', 'skins', 'wallpapers'] : ['shields', 'skins']
 		if (!kinds.includes(part)) part = kinds[0]
 		const k = part, now = worn(k), id = own(k, now), tall = true
 		const first = { capes: [plain('None', 'x', now === 'none', () => put(k, 'none'), tall), plain('Account', 'cape', !now || now === 'vanilla', () => put(k, 'vanilla'), tall), plain('Essential', 'cape', now === 'essential', () => put(k, 'essential'), tall, 'Only where the Essential mod is installed')],
-			shields: [plain('Minecraft’s', 'shield', !now, () => put(k, ''), tall)], skins: [plain('Account', 'user', !now, () => put(k, ''), tall)], wallpapers: [plain('The original', 'phone', !now, () => put(k, ''), tall)] }[k]
+			shields: [plain('Minecraft’s', 'shield', !now, () => put(k, ''), tall)], skins: [plain('Account', face(), !now, () => put(k, ''), tall)], wallpapers: [plain('The original', 'phone', !now, () => put(k, ''), tall)] }[k]
 		fill(body, h('div.bar', segments([['client', 'Client'], ['vanilla', 'Vanilla']], side, v => { side = v; draw(); dress() }), segments(kinds.map(x => [x, pretty[x]]), part, v => { part = v; draw(); doll?.face(v === 'capes') })),
 			h('div.grid', { style: { '--min': '8.5em' } }, first, store.known(k).map(i => tile(k, i, i.id === id, () => put(k, i.id), tall)), adder('Add a ' + ONE[k], tall, () => add(k))),
 			h('p.dim', { style: { 'margin-top': '1em' } }, { capes: 'You and other players with the client see your cape.', shields: side === 'client' ? 'Your picture on your shield; the rim stays Minecraft’s.' : 'As a resource pack, in instances with “Vanilla theme and shield”.', skins: side === 'client' ? 'Worn in the client. Your account keeps its own skin.' : 'For your account, so that everybody sees it. Minecraft’s page opens, and the file is ready to be uploaded there.', wallpapers: 'The picture behind the phone in the client.' }[k]),
 			side === 'vanilla' && k === 'skins' && btn({ text: 'Use it on my account', icon: 'link', kind: 'accent', off: !item('skins') }, account))
 		const rowOf = (n, x) => h('div.kv', h('span', n), h('span.ell', x))
-		const name = k => item(k)?.name || { none: 'None', essential: 'Essential' }[worn(k)] || (k === 'shields' ? 'Minecraft’s' : 'Account')
+		const name = k => item(k)?.name || { none: 'None', essential: 'Essential' }[worn(k)] || (k === 'shields' ? 'Minecraft’s' : k === 'skins' && me?.name || 'Account')
 		fill(figure, side === 'client' && rowOf('Cape', name('capes')), rowOf('Shield', name('shields')), rowOf('Skin', name('skins')), side === 'client' && rowOf('Wallpaper', item('wallpapers')?.name || 'The original'))
 	}
 	const add = k => k === 'skins' ? addSkin() : edit({ kind: k, done: id => put(k, id) })
@@ -155,6 +160,7 @@ async function wardrobe(ctx) {
 	ctx.dropText = 'Drop a file to add it'
 	ctx.later(() => doll?.end())
 	draw()
+	store.account().then(a => { if (a && ctx.alive()) { me = a; draw(); dress() } })
 	setTimeout(() => { if (ctx.alive()) { dress().then(() => doll?.face(part === 'capes')) } })
 	return h('div.ward', body, h('div.doll.p-card', canvas, figure))
 }

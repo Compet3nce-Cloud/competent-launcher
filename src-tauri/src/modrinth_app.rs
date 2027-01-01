@@ -3,7 +3,7 @@
 //! What is used of it is what it offers to others: opening a .mrpack makes an instance, and the address
 //! modrinth://launch/instance/<id> (the one in its own desktop shortcuts) starts one. Its database is only read, and only the
 //! tables that list its instances; accounts are never looked at.
-use crate::{paths, settings, util};
+use crate::{background, paths, settings, util};
 use anyhow::{bail, Context, Result};
 use rusqlite::{Connection, OpenFlags};
 use serde::Serialize;
@@ -173,13 +173,16 @@ pub fn play(id: &str, world: Option<&str>, server: Option<&str>) -> Result<()> {
     let mut link = format!("modrinth://launch/instance/{id}");
     let query = |k: &str, v: &str| url::form_urlencoded::Serializer::new(String::new()).append_pair(k, v).finish();
     if let Some(s) = server { link += &format!("?{}", query("server", s)) } else if let Some(w) = world { link += &format!("?{}", query("singleplayer_world", w)) }
-    hand(&link)
+    if settings::flag("modrinthHidden", true) { if let Some(exe) = program() { background::before(&exe) } }
+    hand(&link).inspect_err(|_| background::give_back())
 }
 
 pub fn open_pack(file: &Path) -> Result<()> { hand(&file.to_string_lossy()) }
 
 pub fn show() -> Result<()> {
     match program() {
+        // a hidden one doesn't show itself when it is started again
+        Some(exe) if background::show(&exe) => Ok(()),
         Some(exe) => { std::process::Command::new(&exe).spawn()?; Ok(()) }
         None => bail!("The Modrinth App was not found. Install it from modrinth.com/app"),
     }

@@ -512,7 +512,7 @@ pub async fn play(t: &Task, id: &str, world: Option<String>, server: Option<Stri
         Ok(())
     }).await?;
     t.check()?;
-    t.status("Starting through the Modrinth App");
+    t.status("Starting Minecraft");
     let now = util::now();
     modrinth_app::play(&e.id, world.as_deref(), server.as_deref())?;
     runs(|r| r.insert(id.into(), Run { state: "starting", pid: None, since: now }));
@@ -528,7 +528,7 @@ pub async fn play(t: &Task, id: &str, world: Option<String>, server: Option<Stri
 /// Follows a game until it ends. The Modrinth App may download something first, so it has ten minutes to begin.
 fn watch(id: String, dir: PathBuf, asked: i64) {
     tauri::async_runtime::spawn(async move {
-        let mut seen = None;
+        let (mut seen, mut told) = (None, false);
         loop {
             tokio::time::sleep(Duration::from_millis(if seen.is_none() { 1500 } else { 3000 })).await;
             let Some((state, known)) = runs(|r| r.get(&id).map(|x| (x.state, x.pid))) else { return };
@@ -548,7 +548,15 @@ fn watch(id: String, dir: PathBuf, asked: i64) {
                 }
                 Some(_) => {}
                 None if seen.is_some() || state == "running" => break,
-                None if util::now() - asked > 600_000 => { runs(|r| r.remove(&id)); task::changed("instances"); return }
+                None if util::now() - asked > 600_000 => {
+                    runs(|r| r.remove(&id));
+                    task::changed("instances");
+                    // whatever it waits for can only be seen there
+                    if crate::background::hidden() && !any_running() { crate::background::give_back() }
+                    return;
+                }
+                // it may want something: a sign-in, or it says what went wrong
+                None if !told && util::now() - asked > 45_000 => { told = true; if crate::background::hidden() { task::emit("slow", json!({"id": id})) } }
                 None => {}
             }
         }

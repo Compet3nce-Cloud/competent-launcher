@@ -81,6 +81,7 @@ pub fn game_started() {
 
 pub fn game_ended() {
     if instances::any_running() { return }
+    std::thread::spawn(crate::background::end);
     if GONE_FOR_GAME.swap(false, Ordering::Relaxed) && settings::flag("comeBack", true) {
         if let Some(app) = task::APP.get() {
             let a = app.clone();
@@ -102,18 +103,23 @@ pub fn quit(app: &AppHandle, who: &str) {
 }
 
 /// The last thing: a downloaded update goes in now.
-pub fn ending() { if settings::flag("launcherUpdates", true) && !instances::any_running() { update::install(false); } }
+pub fn ending() {
+    crate::background::give_back();
+    if settings::flag("launcherUpdates", true) && !instances::any_running() { update::install(false); }
+}
 
 pub fn tray(app: &AppHandle) -> tauri::Result<()> {
     use tauri::{menu::{MenuBuilder, MenuItemBuilder}, tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}};
     let show = MenuItemBuilder::with_id("open", "Open Competent Launcher").build(app)?;
     let last = MenuItemBuilder::with_id("last", "Play the last instance").build(app)?;
+    let modrinth = MenuItemBuilder::with_id("modrinth", "Show the Modrinth App").build(app)?;
     let quit_ = MenuItemBuilder::with_id("quit", "Quit").build(app)?;
-    let menu = MenuBuilder::new(app).items(&[&show, &last]).separator().item(&quit_).build()?;
+    let menu = MenuBuilder::new(app).items(&[&show, &last, &modrinth]).separator().item(&quit_).build()?;
     let mut t = TrayIconBuilder::with_id("main").tooltip("Competent Launcher").menu(&menu).show_menu_on_left_click(false)
         .on_menu_event(|app, e| match e.id().as_ref() {
             "open" => open(app, true),
             "last" => crate::play_last(),
+            "modrinth" => { std::thread::spawn(crate::modrinth_app::show); }
             "quit" => quit(app, "tray"),
             _ => {}
         })

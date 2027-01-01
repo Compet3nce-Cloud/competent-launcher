@@ -17,7 +17,9 @@ export async function page(ctx, kind, text, forId, world) {
 	if (!store.instances.length) await store.loadInstances()
 	let target = store.instance(forId) || null
 	const list = h('div.grid', { style: { '--min': '23em', gap: '6px' } }), more = h('div', { style: { display: 'grid', 'place-items': 'center', padding: '1em' } })
-	ctx.head(NAMES[kind], ['Discover'])
+	const crumbs = [{ text: 'Instances', to: ['instances'] }]
+	// for an instance its own page comes before it
+	ctx.head(NAMES[kind], target ? [...crumbs, { text: target.name, to: ['instance', target.id, kind === 'datapack' ? 'worlds' : kind] }] : crumbs)
 	let run = 0, offset = 0, total = 0, busy = false, had = new Set()
 
 	const load = async fresh => {

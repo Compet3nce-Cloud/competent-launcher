@@ -41,6 +41,9 @@ struct Last {
     vanilla: Map,
     configs: Map,
     library: BTreeMap<String, Map>,
+    /// What came into the library from an instance that shares nothing, as it was there; and what was worn there.
+    gathered: BTreeMap<String, Map>,
+    worn: Map,
 }
 
 fn last_file(id: &str) -> PathBuf { paths::instance(id).join("synced.json") }
@@ -226,7 +229,8 @@ pub fn write_options(f: &Path, change: &Map, add: bool) -> Result<()> {
 
 /// Brings an instance and what is saved together. Returns whether the saved side changed.
 pub fn instance(i: &Instance, running: bool) -> Result<bool> {
-    if !i.share.any() || !i.ready() { return Ok(false) }
+    if !i.ready() { return Ok(false) }
+    if !i.share.any() { return gather(i) }
     let _w = WORK.lock().unwrap_or_else(|e| e.into_inner());
     let Some(game) = i.game() else { return Ok(false) };
     if !game.is_dir() { return Ok(false) }
@@ -242,7 +246,77 @@ pub fn instance(i: &Instance, running: bool) -> Result<bool> {
         if i.share.configs { changed |= configs_part(i, &game, &mut last)? }
     }
     if serde_json::to_string(&last)? != before { util::save_json(&f, &last)? }
-    Ok(changed)
+    drop(_w);
+    Ok(gather(i)? || changed)
+}
+
+/// What somebody makes in the client comes into the library, also from instances that share nothing. Nothing changes in the
+/// instance, and what is deleted there or here stays where it still is. Returns whether something came.
+pub fn gather(i: &Instance) -> Result<bool> {
+    let Some(client) = i.game().map(|g| paths::client_dir(&g)).filter(|c| i.ready() && c.is_dir()) else { return Ok(false) };
+    if i.share.cosmetics && i.share.client { return Ok(false) }
+    // as long as no instance shares the client's settings, the launcher shows what was worn last
+    let follow = !i.share.client && !instances::list()?.iter().any(|x| x.ready() && x.share.client);
+    let _w = WORK.lock().unwrap_or_else(|e| e.into_inner());
+    let f = last_file(&i.id);
+    let mut last: Last = util::load_json(&f).unwrap_or_default();
+    let before = serde_json::to_string(&last)?;
+    let mut came = false;
+    let mut p = if follow { read_props(&client.join("settings.properties")) } else { Props::default() };
+    let worn: Map = library::PICKS.iter().filter_map(|(_, k, _)| Some((k.to_string(), p.get(*k)?.clone()))).collect();
+    if !i.share.cosmetics { came |= gather_items(&client, &paths::library(), &mut last.gathered, &mut p)? }
+    if follow && worn != last.worn {
+        let f = client_saved().join("settings.properties");
+        let mut s = read_props(&f);
+        let old = s.clone();
+        for (k, v) in &worn { if last.worn.get(k) != Some(v) { s.insert(k.clone(), p[k].clone()); } }
+        if s != old {
+            keep("client")?;
+            util::write(&f, props::write(&s).as_bytes())?;
+            note("client", &i.name);
+            came = true;
+        }
+        last.worn = worn;
+    }
+    if serde_json::to_string(&last)? != before { util::save_json(&f, &last)? }
+    Ok(came)
+}
+
+fn gather_items(client: &Path, lib: &Path, seen: &mut BTreeMap<String, Map>, p: &mut Props) -> Result<bool> {
+    let mut came = false;
+    for kind in library::KINDS {
+        let seen = seen.entry(kind.into()).or_default();
+        for id in library::ids(client, kind) {
+            let from = client.join(kind).join(&id);
+            let Some(s) = item_stamp(&from, kind) else { continue };
+            let was = seen.get(&id).cloned();
+            if was.as_ref() == Some(&s) { continue }
+            let to = lib.join(kind).join(&id);
+            let have = item_stamp(&to, kind);
+            if have.as_ref() != Some(&s) {
+                // the one that came from here and was not changed since gets the change; another thing of that name stays
+                let mut new = id.clone();
+                if have.is_some() && have != was { for n in 2.. { new = format!("{id}-{n}"); if !lib.join(kind).join(&new).exists() { break } } }
+                put_item(&from, &lib.join(kind).join(&new), kind)?;
+                if new != id { library::follow(p, kind, &id, &new); }
+                came = true;
+            }
+            seen.insert(id, s);
+        }
+    }
+    Ok(came)
+}
+
+/// The same for all instances; the one that was played last says what is worn.
+pub fn gather_all() {
+    let Ok(mut l) = instances::list() else { return };
+    l.sort_by_key(|i| i.last_played.max(i.entry.as_ref().map(|e| e.last_played).unwrap_or(0)));
+    let mut came = false;
+    for i in &l { match gather(i) { Ok(c) => came |= c, Err(e) => util::log(&format!("gather: {}", task::text(&e))) } }
+    if came {
+        task::changed("library");
+        task::changed("saved");
+    }
 }
 
 fn client_part(i: &Instance, client: &Path, last: &mut Last) -> Result<bool> {
@@ -424,6 +498,7 @@ fn cosmetics(i: &Instance, client: &Path, last: &mut Last, running: bool) -> Res
 
 /// Everything that takes part, until nothing changes any more: first all of them give, then all of them get.
 pub fn all() {
+    gather_all();
     let Ok(list) = instances::list() else { return };
     let part: Vec<&Instance> = list.iter().filter(|i| i.share.any() && i.ready()).collect();
     let mut any = false;
@@ -480,6 +555,36 @@ mod tests {
         for (k, d) in [("here", Do::Push), ("there", Do::Pull), ("both", Do::Pull), ("new here", Do::Push), ("new there", Do::Pull), ("gone there", Do::DropHere), ("gone here", Do::DropThere), ("gone there but changed", Do::Push), ("first", Do::Push)] { assert_eq!(r[k], d, "{k}") }
         let r: BTreeMap<String, Do> = compare(&here, &there, &last, false, false, |_| false).into_iter().collect();
         for (k, d) in [("both", Do::Push), ("gone there", Do::Push), ("gone here", Do::Pull), ("first", Do::Pull)] { assert_eq!(r[k], d, "{k}") }
+    }
+    #[test]
+    fn made_in_the_client() {
+        let d = std::env::temp_dir().join(format!("cl-{:x}", rand::random::<u32>()));
+        let (c, l) = (d.join("client"), d.join("lib"));
+        let make = |base: &Path, id: &str, name: &str| {
+            util::write(&base.join("capes").join(id).join("cape.json"), json!({"name": name, "source": "p.png"}).to_string().as_bytes()).unwrap();
+            util::write(&base.join("capes").join(id).join("p.png"), name.as_bytes()).unwrap();
+        };
+        let name = |id: &str| library_name(&l, id);
+        fn library_name(l: &Path, id: &str) -> String { util::load_json::<Value>(&l.join("capes").join(id).join("cape.json")).map(|v| v["name"].as_str().unwrap_or("").to_string()).unwrap_or_default() }
+        let (mut seen, mut p) = (BTreeMap::new(), Props::default());
+        make(&c, "red", "Red");
+        make(&c, "sun", "Sun of the client");
+        make(&l, "sun", "Sun of the launcher");
+        p.insert("capeChoice".into(), "custom/sun".into());
+        assert!(gather_items(&c, &l, &mut seen, &mut p).unwrap());
+        assert_eq!((name("red"), name("sun"), name("sun-2")), ("Red".into(), "Sun of the launcher".into(), "Sun of the client".into()));
+        assert_eq!(p["capeChoice"], "custom/sun-2");
+        assert!(!gather_items(&c, &l, &mut seen, &mut p).unwrap());
+        // changed in the client: the same one changes here
+        make(&c, "red", "Dark red");
+        assert!(gather_items(&c, &l, &mut seen, &mut p).unwrap());
+        assert_eq!(name("red"), "Dark red");
+        // deleted here stays deleted, and deleted there stays here
+        fs::remove_dir_all(l.join("capes/red")).unwrap();
+        fs::remove_dir_all(c.join("capes/sun")).unwrap();
+        assert!(!gather_items(&c, &l, &mut seen, &mut p).unwrap());
+        assert!(!l.join("capes/red").exists() && l.join("capes/sun-2").exists() && c.join("capes/red").exists());
+        fs::remove_dir_all(d).unwrap();
     }
     #[test]
     fn options_keep_their_lines() {

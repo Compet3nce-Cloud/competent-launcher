@@ -36,7 +36,7 @@ const C = {
 	project_versions: () => [{ id: 'v1', name: 'Sodium 0.8', version_number: '0.8', version_type: 'release', loaders: ['fabric'], game_versions: ['26.1', '26.2'], date_published: new Date(now - 99 * H).toISOString(), downloads: 12345 }],
 	media_list: ({ kind }) => kind === 'replays' ? [{ id: 'pvp', instance: 'PvP', file: 'a.ccreplay', name: 'Duel', path: 'a', time: now - H, seconds: 312, size: 1e7, where: 'Hypixel' }] : Array.from({ length: 9 }, (x, i) => ({ id: 'pvp', instance: 'PvP 1.21.11', file: `shot${i}.png`, path: P(i % 2 ? 'dusk.png' : 'sea.png'), time: now - i * 9 * H, size: 1e6 })), media_small: ({ path }) => path,
 	saved_list: () => [{ part: 'client', title: 'Client settings', time: now - H, from: 'PvP 1.21.11', files: 14, size: 50000, copies: [now - 30 * H, now - 60 * H] }, { part: 'vanilla', title: 'Minecraft settings', time: now - H, from: 'the launcher', files: 1, size: 5000, copies: [] }],
-	tools: () => ({ video: true, youtube: true }), pick: ({ kind }) => S.pick?.[kind] || [], inst_play: () => 1, skin_slim: () => false, vanilla_apply: () => [], look_save: () => 'window-abc', look_picture: () => ({ file: P('sea.png'), width: 1600 }),
+	tools: () => ({ video: true, youtube: true }), pick: ({ kind }) => S.pick?.[kind] || [], inst_play: () => 1, skin_slim: () => false, lib_gather: () => null, account_look: () => ({ name: 'Tester', skin: P('myskin.png'), slim: true, cape: P('mycape.png') }), vanilla_apply: () => [], look_save: () => 'window-abc', look_picture: () => ({ file: P('sea.png'), width: 1600 }),
 }
 const ears = {}
 S.emit = (e, p) => { for (const f of ears[e] || []) f({ payload: p }) }

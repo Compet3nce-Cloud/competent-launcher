@@ -80,6 +80,9 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path); q = {k: v[0] for k, v in parse_qs(u.query).items()}; p = u.path.split('/')[1:]
         if u.path in rel: return self.out(rel[u.path])
+        if p[0] == 'minecraft': return self.out(dict(id='0' * 31 + '1', name='Tester') if p[-1] == 'Tester' else {})
+        if p[0] == 'session': return self.out(dict(id=p[-1], properties=[dict(name='textures', value=base64.b64encode(json.dumps(dict(textures=dict(SKIN=dict(url='http://textures.minecraft.net/texture/abc1', metadata=dict(model='slim')), CAPE=dict(url='http://textures.minecraft.net/texture/abc2')))).encode()).decode())]))
+        if p[0] == 'texture': return self.out(open({'abc1': 'pics/myskin.png', 'abc2': 'pics/mycape.png'}[p[1]], 'rb').read())
         if p[0] == 'files': return self.out(files[p[1]])
         if p[0] == 'search':
             f = json.loads(q['facets']); kind = f[0][0].split(':')[1]; l = [x for k, x in projects.items() if k == x['slug'] and x['project_type'] == kind and q.get('query', '').lower() in x['title'].lower()]
@@ -116,9 +119,10 @@ while True:
         if l.startswith('modrinth://launch/instance/'):
             i = l.split('/')[-1].split('?')[0]; c = db(); path, = c.execute('SELECT path FROM instances WHERE id=?', (i,)).fetchone(); c.execute('UPDATE instances SET last_played=? WHERE id=?', (now(), i)); c.commit(); c.close(); g = f'{P}/{path}'
             def run(g=g):
-                time.sleep(1); w(g + '/logs/latest.log', '[12:00:00] [main/INFO]: Loading Minecraft 26.2 with Fabric Loader 0.18.4\n[12:00:01] [Render thread/WARN]: careful --accessToken, secret123, x\n')
+                time.sleep(1); w(g + '/logs/latest.log', '[12:00:00] [main/INFO]: Loading Minecraft 26.2 with Fabric Loader 0.18.4\n[12:00:01] [Render thread/INFO]: Setting user: Tester\n[12:00:01] [Render thread/WARN]: careful --accessToken, secret123, x\n')
                 x = open(g + '/config/competentclient/settings.properties').read() if os.path.exists(g + '/config/competentclient/settings.properties') else ''
                 pr = subprocess.Popen(['java', '9'], executable=W + '/java', cwd=g); time.sleep(4)
+                w(g + '/config/competentclient/shields/ingame/shield.json', json.dumps(dict(name='Made in the game', type='image', source='picture.png'))); shutil.copy('pics/blue.png', g + '/config/competentclient/shields/ingame/picture.png')
                 w(g + '/config/competentclient/settings.properties', x + 'zoom.enabled=true\n') # changed in the game
                 w(g + '/options.txt', open(g + '/options.txt').read().replace('fov:0.5', 'fov:0.9') if os.path.exists(g + '/options.txt') else 'fov:0.9\n'); pr.wait()
             threading.Thread(target=run).start()

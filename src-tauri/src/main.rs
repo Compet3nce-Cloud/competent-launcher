@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 //! Competent Launcher. This file: what the window can ask for. The work is in the other files.
+mod account;
+mod background;
 mod client;
 mod content;
 mod game;
@@ -145,7 +147,7 @@ async fn inst_kill(id: String) -> R<()> { work(move || instances::kill(&id)).awa
 #[tauri::command]
 async fn inst_state(id: String) -> R { work(move || Ok(json!({"state": instances::state(&id), "since": instances::running_since(&id)}))).await }
 #[tauri::command]
-fn modrinth_show() -> R<()> { say(modrinth_app::show()) }
+async fn modrinth_show() -> R<()> { work(modrinth_app::show).await }
 
 fn start_game(id: String, world: Option<String>, server: Option<String>) -> u64 {
     let name = instances::get(&id).map(|i| i.name).unwrap_or_default();
@@ -385,6 +387,12 @@ async fn saved_restore(part: String, time: i64) -> R<()> { work(move || sync::re
 async fn saved_forget(part: String) -> R<()> { work(move || sync::forget(&part)).await }
 #[tauri::command]
 async fn sync_now() -> R<()> { work(|| { sync::all(); Ok(()) }).await }
+/// What was made in the client since the last time comes into the library.
+#[tauri::command]
+async fn lib_gather() -> R<()> { work(|| { sync::gather_all(); Ok(()) }).await }
+/// The skin and cape of the account, as everybody sees them.
+#[tauri::command]
+async fn account_look() -> R { say(account::look().await) }
 #[tauri::command]
 async fn import_sources() -> R { work(|| Ok(json!(import::sources()))).await }
 #[tauri::command]
@@ -456,7 +464,7 @@ fn main() {
             search, project, projects, categories, project_versions, minecraft_versions, loader_versions, pack_info,
             lib_list, lib_thumb, lib_still, lib_preview, lib_save, lib_edit, lib_rename, lib_delete, skin_save, skin_slim, skin_export, look_picture, look_save, look_take, look_send, vanilla_apply,
             tools, tools_get, video_open, video_youtube, video_playable,
-            saved_list, saved_restore, saved_forget, sync_now, import_sources, import_look, import_take, import_cosmetics
+            saved_list, saved_restore, saved_forget, sync_now, lib_gather, account_look, import_sources, import_look, import_take, import_cosmetics
         ])
         .setup(|app| {
             let h = app.handle().clone();

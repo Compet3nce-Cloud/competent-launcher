@@ -13,7 +13,7 @@ The client alone: [for 26.2](https://github.com/Compet3nce-Cloud/competent-clien
 
 ## What it does
 - **Instances** of your own, from Modrinth, from a file or from another launcher. Edit, duplicate, export and back them up.
-- **Discover** mods, modpacks, resource packs, shaders and data packs on Modrinth, and keep them up to date.
+- **Add** mods, modpacks, resource packs, shaders and data packs from Modrinth, and keep them up to date.
 - **Saved settings**: mod configs, the client's settings and Minecraft's own options go along into every instance you want.
 - **Wardrobe and themes** for the client, for the launcher and for Minecraft without the client.
 - **Customization**: buttons, colours, layout, looks, motion, sounds, switches and text.

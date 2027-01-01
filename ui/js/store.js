@@ -61,6 +61,14 @@ export const instance = id => instances.find(i => i.id === id)
 export async function items(kind, fresh) { if (fresh || !library[kind]) library[kind] = await call('lib_list', { kind }); return library[kind] }
 export const known = kind => library[kind] || []
 
+/** The skin and cape of the account: {name, skin, slim, cape}, or null when it is not known. */
+let player, playerTime = 0
+export function account() {
+	// it may have been changed meanwhile, or the first game was only played now
+	if (!player || Date.now() - playerTime > 120000) { playerTime = Date.now(); player = call('account_look').then(a => { if (!a) playerTime = 0; return a }).catch(e => { console.info('account: ' + e); playerTime = 0; return null }) }
+	return player
+}
+
 // ---------- work ----------
 
 const done = new Map()
@@ -98,6 +106,7 @@ export async function start() {
 		}),
 		listen('note', n => toast(n.text, { bad: n.bad })),
 		listen('game', g => tell('game', g)),
+		listen('slow', s => tell('slow', s)),
 		listen('update', u => { info.update = u; tell('update') }),
 	])
 	info = await call('start_info')

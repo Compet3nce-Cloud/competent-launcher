@@ -8,7 +8,6 @@ import { startGame, create, stateOf } from './play.js'
 /** The sections, A to Z: [id, name, icon, [[id, name, icon]]] */
 const NAV = [
 	['cosmetics', 'Cosmetics', 'shirt', [['themes', 'Themes', 'palette'], ['wardrobe', 'Wardrobe', 'shirt']]],
-	['discover', 'Discover', 'compass', [['datapack', 'Data packs', 'data'], ['modpack', 'Modpacks', 'box'], ['mod', 'Mods', 'puzzle'], ['resourcepack', 'Resource packs', 'layers'], ['shader', 'Shaders', 'sparkle']]],
 	['instances', 'Instances', 'box', []],
 	['media', 'Media', 'image', [['replays', 'Replays', 'film'], ['screenshots', 'Screenshots', 'camera']]],
 	['settings', 'Settings', 'gear', [['client', 'Client', 'bolt'], ['customization', 'Customization', 'sliders'], ['game', 'Game', 'play'], ['general', 'General', 'gear'], ['saved', 'Saved settings', 'save']]],
@@ -79,7 +78,7 @@ addEventListener('mouseup', e => { if (e.button === 3) back(); if (e.button === 
 const navBox = h('nav', { id: 'nav', 'aria-label': 'Sections' }), foot = h('div.foot')
 let shown = ''
 function nav() {
-	const section = { instance: 'instances', project: 'discover' }[here[0]] || here[0]
+	const section = { instance: 'instances', project: 'instances', discover: 'instances' }[here[0]] || here[0]
 	const folded = store.get('folded', [])
 	const out = []
 	for (const [id, name, ic, subs] of NAV) {
@@ -157,7 +156,7 @@ function footer() {
 export function palette(start = '') {
 	if (document.querySelector('.find-box')) return
 	const veil = h('div.veil'), hits = h('div.hits')
-	const f = field({ icon: 'search', placeholder: 'Search instances, pages, settings, mods…', value: start, live: draw })
+	const f = field({ icon: 'search', placeholder: 'Search instances, pages, settings…', value: start, live: draw })
 	let list = [], cur = 0
 	const close = () => veil.remove()
 	const all = [
@@ -173,7 +172,6 @@ export function palette(start = '') {
 		const w = f.input.value.toLowerCase().trim().split(/\s+/).filter(Boolean)
 		const score = x => { const t = (x.text + ' ' + (x.words || '') + ' ' + x.small).toLowerCase(); if (!w.every(y => t.includes(y))) return -1; return (x.text.toLowerCase().startsWith(w[0] || '') ? 2 : 0) + (x.late ? 0 : 1) }
 		list = w.length ? all.map(x => [score(x), x]).filter(x => x[0] >= 0).sort((a, b) => b[0] - a[0]).map(x => x[1]).slice(0, 30) : all.filter(x => !x.late).slice(0, 30)
-		if (w.length) for (const [k, t] of [['modpack', 'modpacks'], ['mod', 'mods']]) list.push({ text: `“${f.input.value.trim()}” in ${t}`, small: 'Modrinth', icon: 'compass', do: () => go('discover', k, f.input.value.trim()) })
 		cur = 0
 		show()
 	}
@@ -244,6 +242,7 @@ store.on('jobs', jobs)
 store.on('instances', () => { nav(); footer() })
 store.on('update', footer)
 store.on('look', c => { if ('menuLayout' in c) reload() })
+store.on('slow', s => toast(`${store.instance(s.id)?.name || 'The game'} has not started yet. The Modrinth App may still be downloading, or it needs you.`, { time: 30000, button: 'Show it', do: () => call('modrinth_show') }))
 store.on('game', g => {
 	const i = store.instance(g.id)
 	if (i) { i.state = g.state; nav(); footer(); store.tell('state', i) }
@@ -261,7 +260,8 @@ async function start() {
 		await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 400))])
 		const first = store.loadInstances()
 		footer()
-		go(...store.get('startPage', 'instances').split('/'))
+		const at = store.get('startPage', 'instances').split('/')
+		go(...NAV.some(n => n[0] === at[0]) ? at : ['instances'])
 		// shown once there is something to see
 		requestAnimationFrame(() => requestAnimationFrame(() => call('window_ready')))
 		theme.start().catch(oops)
