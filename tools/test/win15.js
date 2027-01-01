@@ -14,7 +14,7 @@
 		const v = await J('video_open', { path: P + 'big.mp4' }); ok('4K video read', v.width === 3840, v)
 		const base = { start: 0, end: 2, sound: false, crop: null, offset: 0, piece: false, image: null, video: null, id: null }
 		const theme = await J('lib_save', { item: { ...base, kind: 'themes', name: 'Big', video: v } }), cape = await J('lib_save', { item: { ...base, kind: 'capes', name: 'Blue', image: P + 'blue.png' } })
-		await store.setClient({ menuTheme: theme, capeChoice: 'custom/' + cape, themeVolume: '35' })
+		await store.set({ theme }); await store.setClient({ menuTheme: theme, capeChoice: 'custom/' + cape, themeVolume: '35' })
 		let f; for (let i = 0; i < 40 && !(f = [...document.querySelectorAll('video')].find(x => x.videoWidth)); i++) await wait(250); await wait(1000); const a = f?.currentTime; await wait(500); ok('plays in 4K', f && f.videoWidth === 3840 && f.currentTime !== a, f ? [f.videoWidth, f.paused, f.error?.message] : 'none')
 		const q = f?.getVideoPlaybackQuality(); await say('     pictures shown and left out: ' + [q?.totalVideoFrames, q?.droppedVideoFrames]); await shot('theme4k'); await say('MEASURE 4K theme'); await wait(7000)
 		app.go('cosmetics', 'wardrobe'); await wait(2500); await shot('wardrobe4k'); app.go('cosmetics', 'themes'); await wait(1500); await shot('themes4k')
