@@ -2,6 +2,9 @@
 
 A big update raises the second number, a small one the third.
 
+## 0.14.12 - 2027-01-01
+- Size of everything changes once the slider is let go, as in the client. Before, the slider moved away while it was dragged.
+
 ## 0.14.11 - 2027-01-01
 - Settings have a new order: one list on the left with everything in it, a search, and only what matters on each page. The rest is under More options.
 - Every setting of the look has an arrow back to the original, and Reset can be undone.

@@ -103,7 +103,8 @@ const plain = (name, ...x) => named(row(name, ...x), name)
 /** Rows, A to Z. */
 const az = (...l) => rows(...l.flat().filter(Boolean).sort((a, b) => a.dataset.name.localeCompare(b.dataset.name, 'en')))
 const pick = (k, name, small) => opt(name, small, k, choose(look.CHOICES[k][1], look.value(k), v => look.change({ [k]: v }), { label: name }))
-const num = (k, name, small, [min, max, , unit] = look.NUMBERS[k]) => opt(name, small, k, slider({ min, max, value: look.value(k), unit, label: name, live: v => look.change({ [k]: v }) }))
+/** The size of everything moves the slider itself, so it is used once the slider is let go, as in the client. */
+const num = (k, name, small, [min, max, , unit] = look.NUMBERS[k]) => opt(name, small, k, slider({ min, max, value: look.value(k), unit, label: name, [k === 'menuScale' ? 'done' : 'live']: v => look.change({ [k]: v }) }))
 const tint = (k, name, small, kind, single) => opt(name, small, k, swatch(look.value(k), v => { look.change({ [k]: v }) }, { label: name, kind, single, standard: look.original(k) }))
 const flag = (k, name, small, std = true) => plain(name, small, toggle(store.get(k, std), v => { store.set({ [k]: v }); return store.flush() }, { label: name }))
 const opened = new Set()
