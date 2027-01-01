@@ -2,6 +2,17 @@
 
 A big update raises the second number, a small one the third.
 
+## 1.16.12 - 2027-01-01
+- New page Button types: every type of button has its own style, shape, colours, outline and size. Navigation, Play, main buttons, delete, symbols, quiet buttons, choices and tabs, value pickers, menus, the settings list, search, back and forward, and the buttons of the window.
+- Buttons: 4 new styles (Bevel, Dashed, Double, Gradient), 4 new shapes (Arrow, Bubble, Hexagon, Ticket), size, shadow, letters, and the edge under the mouse.
+- Cover the taskbar: the launcher fills the whole screen when it is maximized. It is in Settings > Customization > Window.
+- Layout: the navigation can be at the top, at the bottom, at the left edge or floating in every layout, with its own size and names. The size of tiles and the width of pages can be set.
+- New pages: Menus and messages, Mouse pointer (sword, pickaxe and more) and Symbols.
+- Cards and fields: shadow, labels, space, height, corners of pictures. Text and size: thickness, spacing, shadow, height of lines, designs for headings.
+- Switches and sliders: size, 6 designs and 5 knobs for sliders, width of the scrollbar. Window: patterns, an edge, space around.
+- Motion and sounds: how pages and menus open, rest in the background, 8 new sounds, pitch, and sounds for messages, pages and starting a game.
+- Looks: 8 new ones, Surprise me for a random one, and a code to give your look to a friend.
+
 ## 1.15.12 - 2027-01-01
 - The launcher is sharp on 4K screens: the logo, the black hole in the background, the pictures of themes and screenshots, pictures on capes and shields, and the pictures of the layouts.
 - Theme videos play in up to 4K in the launcher, and YouTube videos are fetched in up to 4K. Save an older theme again to get it in 4K. The client gets the size it plays smoothly.

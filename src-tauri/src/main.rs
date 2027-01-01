@@ -69,6 +69,11 @@ fn window_ready(app: AppHandle) { if let Some(w) = app.get_webview_window("main"
 /// The start page of the layout “Mini” is a small window.
 #[tauri::command]
 fn window_mini(app: AppHandle, on: bool, w: f64, h: f64) { window::mini(&app, on, w, h) }
+/// Large and back, and after “Cover the taskbar” was switched.
+#[tauri::command]
+fn window_max(app: AppHandle) { window::toggle_large(&app) }
+#[tauri::command]
+fn window_cover(app: AppHandle) { window::cover(&app) }
 #[tauri::command]
 fn quit(app: AppHandle) { window::quit(&app, "page") }
 
@@ -496,7 +501,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| window::open(app, true)))
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
-            test_say, start_info, settings_patch, tasks, task_stop, window_ready, window_mini, quit, update_look, update_install, open_url, open_folder, pick,
+            test_say, start_info, settings_patch, tasks, task_stop, window_ready, window_mini, window_max, window_cover, quit, update_look, update_install, open_url, open_folder, pick,
             inst_list, inst_create, inst_edit, inst_delete, inst_duplicate, inst_export, inst_play, inst_kill, inst_state, modrinth_show,
             client_versions, client_release, client_install, client_remove, client_get, client_set,
             content_list, content_toggle, content_remove, content_add, content_install, content_updates, content_projects, mods_check, mods_plan, mods_apply,

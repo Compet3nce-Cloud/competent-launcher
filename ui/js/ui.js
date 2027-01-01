@@ -44,14 +44,16 @@ const P = {
 	world: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18', server: 'M4 4h16v6H4zM4 14h16v6H4zM7.5 7h.01M7.5 17h.01', file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6', sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
 	shield: 'M12 3l7 2.5V12c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V5.5z', cape: 'M7 3h10l3 17c-3 1.5-5 1.5-8 0-3 1.5-5 1.5-8 0zM7 3l5 3 5-3', user: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4.5 21c0-4 3-6.5 7.5-6.5s7.5 2.5 7.5 6.5', phone: 'M7 3h10v18H7zM11 18h2',
 	puzzle: 'M4 9h4a2 2 0 1 1 4 0h4v4a2 2 0 1 1 0 4v4h-4.5a2 2 0 1 0-4 0H4z', layers: 'M12 4l9 4.5-9 4.5-9-4.5zM3 13l9 4.5 9-4.5', sparkle: 'M12 3l2 6.5L20.5 12 14 14l-2 7-2-7-6.5-2L10 9.5z', data: 'M5 6c0-4 14-4 14 0v12c0 4-14 4-14 0zM5 6c0 4 14 4 14 0M5 12c0 4 14 4 14 0',
-	clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3.5 2', link: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', camera: 'M4 7h4l1.5-2.5h5L16 7h4v12H4zM12 9.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7', save: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6', bolt: 'M13 3L5 14h6l-1 7 8-11h-6z', grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', crop: 'M7 3v14h14M3 7h14v14', wand: 'M4 20L15 9M17 4v4M15 6h4M20 11v3M18.5 12.5h3M9 4v2M8 5h2', max: 'M5 5h14v14H5z', chat: 'M4 5h16v11H9l-5 4z', keys: 'M3 6h18v12H3zM7 10h.01M12 10h.01M17 10h.01M7 14h10', swatch: 'M4 4h7v16H7.5a3.5 3.5 0 0 1-3.5-3.5zM11 9l4-4 5 5-9 9M14 20h6v-6M7.5 16.5h.01', window: 'M3 5h18v14H3zM3 9h18', type: 'M5 6V4h14v2M12 4v16M9 20h6', button: 'M3 8h18v8H3zM8 12h8', undo: 'M8 5L3.5 9.5 8 14M4 9.5h10a5.5 5.5 0 0 1 0 11h-3',
+	clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3.5 2', link: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', camera: 'M4 7h4l1.5-2.5h5L16 7h4v12H4zM12 9.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7', save: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6', bolt: 'M13 3L5 14h6l-1 7 8-11h-6z', grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', crop: 'M7 3v14h14M3 7h14v14', wand: 'M4 20L15 9M17 4v4M15 6h4M20 11v3M18.5 12.5h3M9 4v2M8 5h2', max: 'M5 5h14v14H5z', chat: 'M4 5h16v11H9l-5 4z', keys: 'M3 6h18v12H3zM7 10h.01M12 10h.01M17 10h.01M7 14h10', swatch: 'M4 4h7v16H7.5a3.5 3.5 0 0 1-3.5-3.5zM11 9l4-4 5 5-9 9M14 20h6v-6M7.5 16.5h.01', window: 'M3 5h18v14H3zM3 9h18', type: 'M5 6V4h14v2M12 4v16M9 20h6', button: 'M3 8h18v8H3zM8 12h8', cursor: 'M5 3l14 8-6 1.8L10 19z', undo: 'M8 5L3.5 9.5 8 14M4 9.5h10a5.5 5.5 0 0 1 0 11h-3',
 }
 const FULL = { play: 'M7 4.5v15l13-7.5z', stop: 'M6 6h12v12H6z', pause: 'M6 5h4v14H6zM14 5h4v14h-4z', star: 'M12 2.8l2.9 6 6.5.900-4.7 4.6 1.1 6.5L12 17.7l-5.8 3.1 1.1-6.5L2.6 9.7l6.5-.9z' }
+/** Symbols that are only a stroke: there is nothing to fill in. */
+const LINES = new Set(['back', 'forward', 'up', 'down', 'check', 'x', 'plus', 'minus', 'dots', 'sliders', 'type', 'undo', 'refresh', 'link', 'crop', 'wand', 'download', 'upload'])
 const NS = 'http://www.w3.org/2000/svg'
 export function icon(name) {
 	const s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path')
 	s.setAttribute('viewBox', '0 0 24 24')
-	s.setAttribute('class', FULL[name] ? 'i full' : 'i')
+	s.setAttribute('class', FULL[name] ? 'i full' : LINES.has(name) ? 'i stroke' : 'i')
 	s.setAttribute('aria-hidden', 'true')
 	p.setAttribute('d', FULL[name] || P[name] || P.info)
 	s.append(p)
@@ -291,8 +293,9 @@ export function toast(text, o = {}) {
 	const t = document.getElementById('toasts')
 	const e = h('div.toast', { class: o.bad ? 'bad' : '' }, icon(o.icon || (o.bad ? 'warn' : 'check')), h('span', text), o.button && btn({ text: o.button, kind: 'small' }, () => { e.remove(); return o.do?.() }), btn({ icon: 'x', kind: 'bare small', hint: 'Close' }, () => ghost(e)))
 	t.append(e)
+	sound.play('message')
 	while (t.children.length > 4) t.firstChild.remove()
-	setTimeout(() => ghost(e), o.time || (o.bad ? 9000 : 4500))
+	setTimeout(() => ghost(e), (o.time || (o.bad ? 9000 : 4500)) * (parseFloat(document.documentElement.style.getPropertyValue('--o-toasttime')) || 1))
 	return e
 }
 export const oops = e => { const s = String(e?.message || e); if (s && s !== 'Stopped') toast(s, { bad: true }) }
@@ -306,6 +309,8 @@ addEventListener('pointerover', e => {
 	noHint()
 	// not what it says anyway
 	if (!t || t.dataset.hint === t.innerText.trim()) return
+	const when = document.documentElement.dataset.xhints
+	if (when === 'never') return
 	hintWait = setTimeout(() => {
 		if (!t.isConnected) return
 		hint = h('div.hint', t.dataset.hint)
@@ -313,7 +318,7 @@ addEventListener('pointerover', e => {
 		const r = t.getBoundingClientRect(), m = hint.getBoundingClientRect()
 		hint.style.left = Math.max(5, Math.min(r.left + r.width / 2 - m.width / 2, innerWidth - m.width - 5)) + 'px'
 		hint.style.top = (r.bottom + m.height + 10 > innerHeight ? r.top - m.height - 6 : r.bottom + 6) + 'px'
-	}, 420)
+	}, { once: 0, soon: 180, late: 1200 }[when] ?? 420)
 })
 addEventListener('pointerdown', noHint, true)
 addEventListener('scroll', noHint, true)

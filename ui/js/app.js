@@ -4,6 +4,7 @@ import * as store from './store.js'
 import * as look from './look.js'
 import * as theme from './theme.js'
 import { startGame, create, instanceMenu } from './play.js'
+import * as sound from './sound.js'
 import { misfit } from './fix.js'
 import * as update from './update.js'
 import * as editor from './editor.js'
@@ -61,6 +62,7 @@ async function open(to, quiet) {
 	if (to[0] !== 'instance' && to[0] !== 'project' && to[1]) store.set({ ['last.' + to[0]]: to[1] })
 	nav()
 	tabs()
+	if (from && !quiet) sound.play('page')
 	try {
 		const m = await PAGES[to[0]]()
 		if (ctx !== me) return
@@ -104,12 +106,12 @@ const tops = NAV.map(([id, name, ic]) => h('button.top.to-' + id, { type: 'butto
 navBox.append(...tops)
 const navMark = glide(navBox)
 function nav() {
-	const section = { instance: 'instances', project: 'instances', discover: 'instances' }[here[0]] || here[0], l = look.value('menuLayout')
+	const section = { instance: 'instances', project: 'instances', discover: 'instances' }[here[0]] || here[0], l = look.value('menuLayout'), stage = l === 'stage' && document.documentElement.dataset.frame === 'rail'
 	NAV.forEach(([id], i) => { const on = id === section; tops[i].classList.toggle('on', on); if (on) tops[i].setAttribute('aria-current', 'page'); else tops[i].removeAttribute('aria-current') })
 	navMark()
-	// in the layout Stage the instances themselves are the navigation
-	faces.hidden = l !== 'stage'
-	if (l !== 'stage') return fill(faces)
+	// in the layout Stage the instances themselves are the navigation, as long as it stands at the left
+	faces.hidden = !stage
+	if (!stage) return fill(faces)
 	const top = faces.scrollTop, now = here[0] === 'instance' ? here[1] : section === 'instances' ? store.chosen()?.id : null
 	fill(faces, store.recent().map(i => h('button', { type: 'button', hint: i.name, 'aria-label': i.name, class: (i.id === now ? 'on ' : '') + (i.state === 'running' ? 'run' : ''), onclick: () => { store.choose(i.id); go('instances') }, oncontextmenu: e => { e.preventDefault(); instanceMenu(e, i) } }, face(i))))
 	faces.scrollTop = top
@@ -128,8 +130,15 @@ side.setAttribute('data-tauri-drag-region', '')
 
 // ---------- window ----------
 
+/** Large and back. With “Cover the taskbar” large is the whole screen, without it up to the taskbar. */
+const toggleMax = () => call('window_max').catch(oops)
+// the same for two clicks on the bar; and a window that fills the screen can't be pulled away from it
+addEventListener('mousedown', e => {
+	if (e.button || !store.get('coverTaskbar', false) || !e.target.closest?.('[data-tauri-drag-region]') || !e.target.hasAttribute('data-tauri-drag-region')) return
+	if (e.detail === 2) { e.stopImmediatePropagation(); toggleMax() } else if (innerWidth >= screen.width && innerHeight >= screen.height) e.stopImmediatePropagation()
+}, true)
 const win = () => window.__TAURI__.window.getCurrentWindow()
-$('windowbuttons').append(...[['minus', 'Minimize', () => win().minimize()], ['max', 'Maximize', () => win().toggleMaximize()], ['x', 'Close', () => store.flush().finally(() => win().close())]].map(([i, t, f]) => h('button', { type: 'button', 'aria-label': t, onclick: f }, icon(i))))
+$('windowbuttons').append(...[['minus', 'Minimize', () => win().minimize()], ['max', 'Maximize', () => toggleMax()], ['x', 'Close', () => store.flush().finally(() => win().close())]].map(([i, t, f]) => h('button', { type: 'button', 'aria-label': t, onclick: f }, icon(i))))
 
 // ---------- running work ----------
 
@@ -254,7 +263,7 @@ store.on('instances', () => { nav(); footer() })
 store.on('picked', nav)
 store.on('update', () => { footer(); update.news() })
 store.on('misfit', m => misfit(m.id, { bad: m.mods }))
-store.on('look', c => { if ('menuLayout' in c) reload() })
+store.on('look', c => { if ('menuLayout' in c || 'own.nav' in c) reload() })
 store.on('slow', s => toast(`${store.instance(s.id)?.name || 'The game'} has not started yet. The Modrinth App may still be downloading, or it needs you.`, { time: 30000, button: 'Show it', do: () => call('modrinth_show') }))
 store.on('game', g => {
 	const i = store.instance(g.id)

@@ -6,6 +6,8 @@ const num = (k, d) => parseFloat(el.style.getPropertyValue(k)) || d
 /** How long things take (1 = as in the client at 100%), and how far they go. */
 export const time = () => num('--t', 1)
 const strength = () => num('--s', 1)
+/** While another window is in front, for those who want everything to rest then. */
+for (const e of ['focus', 'blur']) addEventListener(e, () => document.body.classList.toggle('away', e === 'blur'))
 export const still = () => el.dataset.still !== undefined || calm.matches
 const noise = t => t * t * (3 - 2 * t)
 

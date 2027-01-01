@@ -32,7 +32,7 @@ pub fn open(app: &AppHandle, focus: bool) {
         // sound of a theme may start without a click; the other switches are the ones the library sets itself
         b = b.additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required");
     }
-    if settings::flag("window.max", false) { b = b.maximized(true) }
+    if settings::flag("window.max", false) { b = if settings::flag("coverTaskbar", false) { b.fullscreen(true) } else { b.maximized(true) } }
     // tests run where nobody sees them, and never take the keyboard
     #[cfg(feature = "devtest")]
     if std::env::var_os("COMPETENT_TEST_HIDDEN").is_some() {
@@ -42,10 +42,16 @@ pub fn open(app: &AppHandle, focus: bool) {
     }
     match b.build() {
         Ok(w) => {
+            if w.is_fullscreen().unwrap_or(false) { edges(&w, false); }
             let w2 = w.clone();
             w.on_window_event(move |e| match e {
                 WindowEvent::CloseRequested { .. } => { util::log("window: asked to close"); remember(&w2) }
                 WindowEvent::Destroyed => util::log("window: gone"),
+                // made large by Windows itself (pulled to the top, Win + Up): over the taskbar, too, if that is wanted
+                WindowEvent::Resized(_) if settings::flag("coverTaskbar", false) && !MINI.load(Ordering::Relaxed) && w2.is_maximized().unwrap_or(false) && !w2.is_fullscreen().unwrap_or(false) => {
+                    let w = w2.clone();
+                    tauri::async_runtime::spawn(async move { large(&w, true) });
+                }
                 _ => {}
             });
             // the page shows the window itself once it is drawn; this is for the case that it never does
@@ -59,11 +65,35 @@ pub fn open(app: &AppHandle, focus: bool) {
     }
 }
 
+fn is_large(w: &tauri::WebviewWindow) -> bool { w.is_maximized().unwrap_or(false) || w.is_fullscreen().unwrap_or(false) }
+
+/// Whether the window can be pulled larger by its edges: not while they are those of the screen. (Linux leaves them alone itself.)
+fn edges(w: &tauri::WebviewWindow, on: bool) { if cfg!(windows) { let _ = w.set_resizable(on); } }
+
+/// As large as it gets: up to the taskbar or, with “Cover the taskbar”, over it. And back to its own size.
+fn large(w: &tauri::WebviewWindow, on: bool) {
+    let cover = on && settings::flag("coverTaskbar", false);
+    if !cover && w.is_fullscreen().unwrap_or(false) { let _ = w.set_fullscreen(false); edges(w, true); }
+    // (also before it covers the screen, so that it comes back at its own size)
+    if (cover || !on) && w.is_maximized().unwrap_or(false) { let _ = w.unmaximize(); }
+    if cover { let _ = w.set_fullscreen(true); edges(w, false); } else if on { let _ = w.maximize(); }
+}
+
+/// The button of the window, and two clicks on its bar.
+pub fn toggle_large(app: &AppHandle) { if let Some(w) = app.get_webview_window("main") { large(&w, !is_large(&w)) } }
+
+/// “Cover the taskbar” was switched: on fills the screen at once, off leaves a large window large, up to the taskbar.
+pub fn cover(app: &AppHandle) {
+    let Some(w) = app.get_webview_window("main") else { return };
+    if MINI.load(Ordering::Relaxed) { return }
+    if settings::flag("coverTaskbar", false) || is_large(&w) { large(&w, true) }
+}
+
 /// A small window for the start page of the layout “Mini”, and the usual one again for every other page. Its middle stays where it is.
 pub fn mini(app: &AppHandle, on: bool, width: f64, height: f64) {
     let Some(w) = app.get_webview_window("main") else { return };
     if MINI.load(Ordering::Relaxed) == on { return }
-    let max = w.is_maximized().unwrap_or(false);
+    let max = is_large(&w);
     if on { remember(&w) }
     MINI.store(on, Ordering::Relaxed);
     // made large by hand meanwhile: it stays so
@@ -74,7 +104,7 @@ pub fn mini(app: &AppHandle, on: bool, width: f64, height: f64) {
     let scale = w.scale_factor().unwrap_or(1.0);
     let mut s: PhysicalSize<u32> = size.to_physical(scale);
     if let Some(m) = &screen { s.width = s.width.min(m.size().width); s.height = s.height.min(m.size().height.saturating_sub((48.0 * scale) as u32)) }
-    if on && max { let _ = w.unmaximize(); }
+    if on && max { large(&w, false) }
     let _ = w.set_min_size(Some(if on { s.to_logical(scale) } else { LEAST }));
     let _ = w.set_size(s);
     if let Some((p, o)) = old {
@@ -90,13 +120,13 @@ pub fn mini(app: &AppHandle, on: bool, width: f64, height: f64) {
         }
         let _ = w.set_position(PhysicalPosition::new(x, y));
     }
-    if !on && settings::flag("window.max", false) { let _ = w.maximize(); }
+    if !on && settings::flag("window.max", false) { large(&w, true) }
 }
 
 fn remember(w: &tauri::WebviewWindow) {
     // the small window is not the size that was chosen
     if MINI.load(Ordering::Relaxed) { return }
-    let max = w.is_maximized().unwrap_or(false);
+    let max = is_large(w);
     let _ = settings::set("window.max", serde_json::json!(max));
     if max || w.is_minimized().unwrap_or(false) { return }
     if let (Ok(s), Ok(k)) = (w.inner_size(), w.scale_factor()) {

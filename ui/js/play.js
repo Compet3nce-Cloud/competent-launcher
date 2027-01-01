@@ -2,6 +2,7 @@
 import { h, icon, btn, call, fill, dialog, field, segments, toggle, choose, toast, oops, picture, row, src, menu, ask, askText, LOADERS, loaderName, wait, sortBy, size, many, ago } from './ui.js'
 import * as store from './store.js'
 import { go } from './app.js'
+import * as sound from './sound.js'
 import { misfit, updateAll, fix } from './fix.js'
 
 // ---------- starting ----------
@@ -11,6 +12,7 @@ const starting = new Set()
 export async function startGame(id, extra = {}) {
 	if (starting.has(id)) return
 	starting.add(id)
+	sound.play('start')
 	store.tell('state', store.instance(id) || { id })
 	try {
 		await store.flush()

@@ -1,0 +1,91 @@
+/* The launcher's own options (js/more.js). What only changes a size or a colour is a var(--o-...) where the thing itself is styled;
+   here is what looks different in kind. Nothing here does anything until it is picked. */
+
+/* ---------- buttons ---------- */
+html:root[data-xbuttontext] .btn:not(.accent):not(.bare):not(.danger) { color: var(--o-buttontext) }
+html[data-xbuttoncase=upper] .btn { text-transform: uppercase } html[data-xbuttoncase=lower] .btn { text-transform: lowercase }
+html[data-xbuttonspacing] .btn { letter-spacing: calc(var(--o-buttonspacing) * 1em) }
+html[data-xbuttonicons] .btn:not(.square):not(.only):not(.font) > svg { display: none } html[data-xbuttonicons] :is(.foot, .short) .btn > svg { display: block }
+html[data-xbuttonshadow] .btn:not(.bare) { filter: drop-shadow(0 calc(var(--o-buttonshadow) / 3) calc(var(--o-buttonshadow) / 2) rgb(0 0 0 / .6)) }
+/* more styles */
+html:root[data-btn=bevel] .btn:not(.bare) { --fs: inset 2px 2px #ffffff45, inset -2px -2px #00000066, inset 0 0 0 1px #000 } html:root[data-btn=bevel] .btn:not(.bare):hover:not(:disabled) { --fs: inset 2px 2px #ffffff70, inset -2px -2px #00000066, 0 0 0 var(--o-hoveredge, 1.5px) var(--o-hovercolor, #fff) } html:root[data-btn=bevel] .btn:not(.bare):active { --fs: inset 2px 2px #00000066, inset -2px -2px #ffffff30 }
+html:root[data-btn=dashed] .btn:not(.bare) { --fb: none; --fs: none } html:root[data-btn=dashed] .btn:not(.bare) > .face { border: 1.5px dashed var(--scroll) } html:root[data-btn=dashed] .btn:not(.bare):hover:not(:disabled) { --fb: var(--hover) } html:root[data-btn=dashed] .btn:not(.bare):hover:not(:disabled) > .face { border-color: var(--o-hovercolor, var(--accent)) } html:root[data-btn=dashed] .btn.accent { color: var(--accent) } html:root[data-btn=dashed] .btn.accent > .face { border-color: var(--accent) } html:root[data-btn=dashed] .btn.danger:not(.bare) > .face { border-color: var(--danger) }
+html:root[data-btn=double] .btn:not(.bare) { --fs: inset 0 0 0 1.5px var(--scroll), inset 0 0 0 3.5px var(--panel-1), inset 0 0 0 4.5px var(--scroll) } html:root[data-btn=double] .btn:not(.bare):hover:not(:disabled) { --fs: inset 0 0 0 1.5px var(--o-hovercolor, var(--accent)), inset 0 0 0 3.5px var(--panel-1), inset 0 0 0 4.5px var(--o-hovercolor, var(--accent)) } html:root[data-btn=double] .btn.accent { --fs: inset 0 0 0 1.5px var(--accent), inset 0 0 0 3.5px var(--panel-1) }
+html:root[data-btn=gradient] .btn:not(.bare):not(.accent) { --fb: linear-gradient(rgb(255 255 255 / .13), rgb(0 0 0 / .22)), var(--button) } html:root[data-btn=gradient] .btn:not(.bare):not(.accent):hover:not(:disabled) { --fb: linear-gradient(rgb(255 255 255 / .2), rgb(0 0 0 / .1)), var(--hover) } html:root[data-btn=gradient] .btn.accent { --fb: linear-gradient(100deg, var(--accent), color-mix(in oklch, var(--accent) 55%, #B14CFF)) }
+/* more shapes */
+html[data-shape=bubble] .btn { border-radius: 1.1em 1.1em 1.1em 2px }
+html[data-shape=hexagon] .btn:not(.square) { border-radius: 0; padding-inline: 1.5em } html[data-shape=hexagon] .btn:not(.square) > .face { clip-path: polygon(.75em 0, calc(100% - .75em) 0, 100% 50%, calc(100% - .75em) 100%, .75em 100%, 0 50%) }
+html[data-shape=arrow] .btn:not(.square) { border-radius: 0; padding-right: 1.6em } html[data-shape=arrow] .btn:not(.square) > .face { clip-path: polygon(0 0, calc(100% - .8em) 0, 100% 50%, calc(100% - .8em) 100%, 0 100%) }
+html[data-shape=ticket] .btn:not(.square) { border-radius: 3px; padding-inline: 1.3em } html[data-shape=ticket] .btn:not(.square) > .face { mask: radial-gradient(circle at 0 50%, #0000 .42em, #000 .45em) 0 0 / 51% 100% no-repeat, radial-gradient(circle at 100% 50%, #0000 .42em, #000 .45em) 100% 0 / 51% 100% no-repeat }
+
+/* ---------- what is open in the navigation ---------- */
+html[data-xmark]:not([data-frame=float]) :is(#nav, .gearlist) > .gl { box-shadow: none } html[data-xmark=frame]:not([data-frame=float]) :is(#nav, .gearlist) > .gl { box-shadow: inset 0 0 0 2px var(--accent) }
+html[data-xmark=filled]:not([data-frame=float]) :is(#nav, .gearlist) > .gl { background: var(--accent-fill) } html[data-xmark=filled] :is(#nav, .gearlist) button.on, html[data-xmark=filled] :is(#nav, .gearlist) button.on svg { color: var(--on-accent); text-shadow: none }
+
+/* ---------- cards ---------- */
+html[data-xcardedge] :is(.row, .tile, .inst, .item, .proj, .tile2, .info2, .wear):not(.on):hover { box-shadow: inset 0 0 0 1.5px var(--o-hovercolor, var(--accent)) }
+html[data-xchips=outline] .chip { background: none; box-shadow: inset 0 0 0 1px var(--scroll) } html[data-xchips=text] .chip { background: none; padding-inline: 0 } html[data-xchips=text] .chips { gap: .8em } html[data-xchips=accent] .chip { background: color-mix(in srgb, var(--accent) 28%, transparent); color: var(--text) }
+
+/* ---------- headings and text ---------- */
+html:is([data-xheadings=plain], [data-xheadings=bar], [data-xheadings=box], [data-xheadings=underline]) h2::after { display: none } html[data-xheadings] h2 > .btn:first-of-type { margin-left: auto }
+html[data-xheadings=bar] h2 { padding: .15em 0 .15em .7em; box-shadow: inset 3px 0 var(--accent) } html[data-xheadings=box] h2 { padding: .45em .8em; background: var(--card); border-radius: var(--r-card) } html[data-xheadings=underline] h2 { padding-bottom: .4em; box-shadow: inset 0 -2px var(--accent) } html[data-xheadings=middle] h2::before { content: ""; flex: 1; height: 1px; background: var(--line) }
+html[data-xheadcase=upper] :is(h2, #bar h1) { text-transform: uppercase } html[data-xheadcase=lower] :is(h2, #bar h1) { text-transform: lowercase }
+html[data-xtextspacing] :is(body, button, input, textarea) { letter-spacing: calc(var(--o-textspacing) * 1em) }
+html[data-xweight] :is(body, h1, h2, .body h3) { font-weight: var(--o-weight) }
+html[data-xtextshadow=soft] :is(#side, #page, #bar, .dialog, .menu) { text-shadow: 0 1px 3px rgb(0 0 0 / .8) } html[data-xtextshadow=hard] :is(#side, #page, #bar, .dialog, .menu) { text-shadow: .1em .1em 0 color-mix(in srgb, currentColor 25%, #000) } html[data-xtextshadow=glow] :is(#side, #page, #bar, .dialog, .menu) { text-shadow: 0 0 .5em currentColor }
+html[data-xtextshadow] :is(.btn.accent, .seg button.on) { text-shadow: none }
+
+/* ---------- symbols ---------- */
+html[data-xsymbolfill] svg.i:not(.full, .stroke) { fill: currentColor; fill-opacity: .22 }
+html[data-xsymbolcolor] :is(h2, #nav button:not(.on), .gearlist button:not(.on), .btn:not(.accent, .danger), .seg button:not(.on)) > svg { color: var(--o-symbolcolor) }
+
+/* ---------- sliders ---------- */
+html[data-xsliderlook=thick] .track::before { inset: 26% 0; border-radius: 1em } html[data-xsliderlook=filled] .track::before { inset: 0; border-radius: 4px } html[data-xsliderlook=blocks] .track::before { inset: 18% 0; border-radius: 0; mask: repeating-linear-gradient(90deg, #000 0 .5em, #0000 .5em .7em) } html[data-xsliderlook=dots] .track::before { inset: 25% 0; border-radius: 0; mask: radial-gradient(circle, #000 .2em, #0000 .23em) 0 50% / .7em .7em repeat-x } html[data-xsliderlook=wedge] .track::before { inset: 8% 0; border-radius: 0; clip-path: polygon(0 88%, 100% 0, 100% 100%, 0 100%) }
+html[data-xsliderknob=bar] .slider .track i { clip-path: inset(-.15em .32em round .15em) } html[data-xsliderknob=square] .slider .track i { border-radius: 2px } html[data-xsliderknob=diamond] .slider .track i { border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%) } html[data-xsliderknob=none] .slider .track i { opacity: 0 }
+
+/* ---------- menus and messages ---------- */
+html[data-xveilblur] { --veil-blur: blur(var(--o-veilblur)) }
+html[data-xmenuopacity] :is(.dialog, .menu, .toast, .hint) { backdrop-filter: blur(14px) }
+html[data-xtoastplace$=left] #toasts { right: auto; left: 1em; align-items: flex-start; --toast-x: -1.5em } html[data-xtoastplace$=middle] #toasts { right: auto; left: 50%; translate: -50% 0; align-items: center; --toast-x: 0 } html[data-xtoastplace^=top] #toasts { bottom: auto; top: 4em }
+
+/* ---------- mouse pointer ---------- */
+html[data-xpointer] :is(body, button, a, summary, .pic, [role=slider]) { cursor: var(--o-cursor) !important }
+
+/* ---------- motion ---------- */
+@keyframes go-fade { from { opacity: 0 } } @keyframes go-rise { from { opacity: 0; transform: translateY(14px) } } @keyframes go-drop { from { opacity: 0; transform: translateY(-16px) } } @keyframes go-slide { from { opacity: 0; transform: translateX(2.5em) } } @keyframes go-zoom { from { opacity: 0; transform: scale(.92) } } @keyframes go-turn { from { opacity: 0; transform: perspective(50em) rotateX(-22deg) } } @keyframes go-unfold { from { opacity: 0; clip-path: inset(0 0 100% 0) } to { clip-path: inset(0) } }
+html[data-xrestaway]:has(body.away), html[data-xrestaway] body.away *, html[data-xrestaway] body.away *::before, html[data-xrestaway] body.away *::after { animation-play-state: paused !important }
+
+/* ---------- window ---------- */
+html[data-xtitleline] #bar::after { display: none }
+html[data-xedgewidth] body::after { content: ""; position: fixed; inset: 0; z-index: 99; pointer-events: none; box-shadow: inset 0 0 0 var(--o-edgewidth) var(--o-edgecolor, var(--accent)) }
+html[data-xwinbuttons] #windowbuttons { gap: .45em; padding: .6em .7em } html[data-xwinbuttons] #windowbuttons button { border-radius: 50% }
+html[data-xwinbuttons=round] #windowbuttons button { width: 1.9em; height: 1.9em; background: var(--button) } html[data-xwinbuttons=round] #windowbuttons button:hover { background: var(--hover) } html[data-xwinbuttons=round] #windowbuttons button:last-child:hover { background: #C42B1C }
+html[data-xwinbuttons=dots] #windowbuttons { gap: .55em; padding: .75em .9em } html:root[data-xwinbuttons=dots] body #windowbuttons button { width: 1em; height: 1em; color: #0009; background: #F5BF4F } html:root[data-xwinbuttons=dots] body #windowbuttons button:nth-child(2) { background: #61C554 } html:root[data-xwinbuttons=dots] body #windowbuttons button:nth-child(3) { background: #EE6A5F } html[data-xwinbuttons=dots] #windowbuttons svg { width: .62em; height: .62em; opacity: 0; stroke-width: 3.4 } html[data-xwinbuttons=dots] #windowbuttons:hover svg { opacity: 1 }
+/* a pattern behind the page; the start page of a layout has its picture */
+html[data-xpattern] { --pat: color-mix(in srgb, var(--text) calc(11% * var(--o-patternstrength, 1)), transparent) }
+html[data-xpattern=dots] body:not(.home) #main { background-image: radial-gradient(circle, var(--pat) 1.5px, transparent 2px); background-size: 18px 18px } html[data-xpattern=grid] body:not(.home) #main { background-image: linear-gradient(var(--pat) 1px, transparent 1px), linear-gradient(90deg, var(--pat) 1px, transparent 1px); background-size: 28px 28px } html[data-xpattern=lines] body:not(.home) #main { background-image: linear-gradient(var(--pat) 1px, transparent 1px); background-size: 100% 6px } html[data-xpattern=diagonal] body:not(.home) #main { background-image: repeating-linear-gradient(45deg, var(--pat) 0 2px, transparent 2px 14px) } html[data-xpattern=checks] body:not(.home) #main { background-image: conic-gradient(var(--pat) 25%, transparent 0 50%, var(--pat) 0 75%, transparent 0); background-size: 40px 40px } html[data-xpattern=glow] body:not(.home) #main { background-image: radial-gradient(70% 60% at 85% 0, color-mix(in srgb, var(--accent) calc(30% * var(--o-patternstrength, 1)), transparent), transparent), radial-gradient(60% 60% at 0 100%, color-mix(in srgb, var(--accent) calc(18% * var(--o-patternstrength, 1)), transparent), transparent) }
+/* space between the navigation, the page and the edge */
+html[data-xwindowgap] { --g: var(--o-windowgap) } html[data-xwindowgap]:not([data-themed]) #bg { background: color-mix(in srgb, var(--base) 55%, #000) }
+html[data-xwindowgap] #main { margin: var(--g); border-radius: var(--r-panel) } html[data-xwindowgap] #windowbuttons { top: var(--g); right: var(--g) } html[data-xwindowgap]:not([data-frame=float]) #side { border-radius: var(--r-side) }
+html[data-xwindowgap][data-frame=top]:not([data-xnav=bottom]) #side { margin: var(--g) var(--g) 0 } html[data-xwindowgap][data-frame=rail] #side { margin: var(--g) 0 var(--g) var(--g) } html[data-xwindowgap][data-xnav=bottom] #side { margin: 0 var(--g) var(--g) } html[data-xwindowgap][data-layout=mini] body.home #main { margin: 0 }
+
+/* ---------- navigation ---------- */
+html[data-xnavsize] #side { font-size: calc(min(1rem, 100vw / 56.25, 100vh / 35) * var(--o-navsize)) } html[data-xnavsize][data-frame=top] #side { padding-right: calc(9.6em / var(--o-navsize)) }
+html[data-xlogo] #side .logo { display: none }
+html[data-xnavalign][data-frame=top] #nav { margin-left: auto } html[data-xnavalign=right][data-frame=top] #nav { margin-right: 0 }
+html[data-xnavnames=symbols] #nav span { display: none } @container frame (min-width: 50em) { html[data-xnavnames=names][data-frame=top] #nav svg { display: none } }
+html[data-xpagewidth] body:not(.home) #page > * { max-width: 74em; margin-inline: auto } html[data-xpagewidth=narrow] body:not(.home) #page > * { max-width: 56em }
+/* a place that is not the layout's own */
+html[data-xnav] body.home #nav { visibility: visible !important }
+html[data-layout=stage]:not([data-frame=rail]) #nav .to-instances { display: flex }
+html[data-xnav=bottom] #frame { grid-template: "main" minmax(0, 1fr) "side" auto "jobs" auto / minmax(0, 1fr) } html[data-xnav=bottom] #side { padding-right: 1.3em } html[data-xnav=bottom] #bar { padding-right: 9.4em }
+html[data-xnav=bottom]:not([data-layout=split], [data-layout=workbench], [data-layout=tabs]) body.home #side { background: linear-gradient(transparent, rgb(0 0 0 / .6)) }
+html[data-xnav=bottom] #speaker { bottom: calc(4.2em + var(--jobs, 0) * 2.45em) } html[data-xnav=bottom]:not([data-xtoastplace^=top]) #toasts { bottom: calc(4.6em + var(--jobs, 0) * 2.45em + var(--speaker, 0em)) }
+/* the window is moved by its edge, as in the layouts without a bar at the top */
+html[data-xnav=bottom] body.home #bar { display: block; position: fixed; top: 0; left: 0; right: 8.8em; height: 2.2em; padding: 0; margin: 0; z-index: 1 } html[data-xnav=bottom] body.home #bar > *, html[data-xnav=bottom] body.home #bar::after { display: none }
+html:is([data-xnav=bottom], [data-xnav=rail], [data-xnav=floating]):not([data-layout=mini], [data-layout=stage], [data-layout=launchpad], [data-layout=orbit]) body.home #page { padding-top: 2.4em }
+html[data-xnav=floating]:not([data-layout=mini], [data-layout=orbit]) body.home #page { padding-bottom: 5.4em }
+
+/* ---------- settings: every type of button ---------- */
+details.kind { margin-bottom: calc(4px * var(--o-cardgap, 1)) } details.kind > summary { list-style: none; display: flex; align-items: center; gap: .9em; padding: .55em .9em; min-height: 3.4em } details.kind > summary:hover { background: color-mix(in srgb, var(--hover-1) 55%, var(--card-1)) } details.kind > summary > svg { width: .8em; height: .8em; color: var(--dim); transition: rotate calc(.17s * var(--t)) var(--out) } details.kind[open] > summary > svg { rotate: 90deg }
+details.kind > summary .t { flex: 1; min-width: 0 } details.kind > summary .t small { display: block } html details.kind > summary h2 { margin: 0; padding: 0; background: none; box-shadow: none; font-size: 1em; color: inherit } html details.kind > summary h2::before, html details.kind > summary h2::after { display: none } details.kind > .rows { margin: 4px 0 .9em; padding-left: 1.6em }
