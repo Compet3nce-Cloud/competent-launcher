@@ -1,6 +1,6 @@
 // The picture or video behind everything, with its sound. It stands still when nobody sees it.
-import { h, src, call, fill } from './ui.js'
-import { get, items, known, job, on } from './store.js'
+import { h, icon, src, call, fill, oops } from './ui.js'
+import { get, set, setClient, items, known, job, on } from './store.js'
 import * as look from './look.js'
 
 const bg = document.getElementById('bg')
@@ -10,6 +10,8 @@ export const picked = () => get('theme', '')
 const moving = () => get('animateThemes', true)
 const loud = () => get('themeSound', true)
 const volume = () => get('themeVolume', 50) / 100
+/** As loud as the client plays it at the same percentage. */
+const gain = () => volume() ** 2
 
 /** Shows one for a moment (an id, or null for the picked one again). */
 let trial = null
@@ -20,6 +22,8 @@ export async function show() {
 	const t = id && id !== 'vanilla' ? (await items('themes').catch(() => [])).find(x => x.id === id) : null
 	const key = t ? `${t.id}|${t.time}|${t.video && moving()}` : ''
 	look.themed(!!t)
+	music = !!t?.audio
+	speaker()
 	if (key === now) return play()
 	now = key
 	trying = null
@@ -54,7 +58,7 @@ export async function show() {
 
 function sync(t) {
 	stop()
-	if (t.audio && loud() && volume() > 0) { audio = new Audio(src(t.audio, t.time)); audio.loop = true; audio.volume = volume() ** 1.6 }
+	if (t.audio && loud() && volume() > 0) { audio = new Audio(src(t.audio, t.time)); audio.loop = true; audio.volume = gain() }
 	play()
 }
 function stop() { if (audio) { audio.pause(); audio.src = ''; audio = null } }
@@ -91,13 +95,71 @@ function play() {
 for (const e of ['focus', 'blur']) addEventListener(e, () => setTimeout(play, 60))
 document.addEventListener('visibilitychange', play)
 
+// ---------- the speaker in the corner, as in the client ----------
+
+/** Whether the theme that is shown has music. */
+let music = false
+let knob
+const give = c => { set(c); if (get('themeLinked', true)) setClient(Object.fromEntries(Object.entries(c).map(([k, v]) => [k, String(v)]))).catch(oops) }
+/** A click turns the music on or off. The slider comes out beside it while the mouse is there, and a moment longer. */
+function makeSpeaker() {
+	const dot = h('i'), track = h('div.line', h('b'), dot), text = h('span')
+	const pill = h('div.pill', { tabindex: 0, role: 'slider', 'aria-label': 'Volume of the theme', 'aria-valuemin': 0, 'aria-valuemax': 100 }, track, text)
+	const b = h('button', { type: 'button', onclick: () => give({ themeSound: !loud() }) })
+	const e = h('div', { id: 'speaker' }, pill, b)
+	let later, held = null
+	const out = on => { clearTimeout(later); if (on) e.classList.add('out'); else later = setTimeout(() => { if (held === null && !e.matches(':focus-within:has(:focus-visible)')) e.classList.remove('out') }, 400) }
+	e.addEventListener('pointerenter', () => out(true))
+	e.addEventListener('pointerleave', () => out(false))
+	e.addEventListener('focusin', () => { if (e.matches(':has(:focus-visible)')) out(true) })
+	e.addEventListener('focusout', () => out(false))
+	const draw = () => {
+		const v = held ?? get('themeVolume', 50), on = loud() && v > 0
+		e.style.setProperty('--v', v / 100)
+		text.textContent = v + '%'
+		pill.setAttribute('aria-valuenow', v)
+		if (b.dataset.on !== String(on)) { b.dataset.on = on; fill(b, icon(on ? 'sound' : 'mute')) }
+		b.setAttribute('aria-label', loud() ? 'Turn the music off' : 'Turn the music on')
+	}
+	// heard at once, saved when it is let go; turning it up also turns the music on
+	const to = v => {
+		held = Math.round(Math.max(0, Math.min(1, v)) * 100)
+		if (audio) audio.volume = (held / 100) ** 2
+		draw()
+	}
+	const save = () => {
+		const v = held
+		held = null
+		give({ themeVolume: v, ...v > 0 && !loud() && { themeSound: true } })
+		draw()
+	}
+	const at = ev => { const r = track.getBoundingClientRect(); to((ev.clientX - r.left) / r.width) }
+	pill.addEventListener('pointerdown', ev => { if (ev.button) return; pill.setPointerCapture(ev.pointerId); at(ev); pill.onpointermove = at })
+	const end = () => { if (!pill.onpointermove) return; pill.onpointermove = null; save(); if (!e.matches(':hover')) out(false) }
+	pill.addEventListener('pointerup', end)
+	pill.addEventListener('pointercancel', end)
+	pill.addEventListener('keydown', ev => {
+		const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageUp: 10, PageDown: -10 }[ev.key]
+		if (d) { ev.preventDefault(); ev.stopPropagation(); to((get('themeVolume', 50) + d) / 100); save() }
+	})
+	e.draw = draw
+	return e
+}
+function speaker() {
+	if (!music) { knob?.remove(); return }
+	knob ||= makeSpeaker()
+	if (!knob.isConnected) document.body.append(knob)
+	knob.draw()
+}
+
 export function start() {
 	bg.append(h('div.shade'))
 	on('settings', c => {
 		if ('theme' in c || 'animateThemes' in c) return show()
 		if ('themeSound' in c || 'themeVolume' in c) {
+			speaker()
 			const t = known('themes').find(x => x.id === (trial ?? picked()))
-			if (audio && loud() && volume() > 0) audio.volume = volume() ** 1.6
+			if (audio && loud() && volume() > 0) audio.volume = gain()
 			else if (t) sync(t)
 		}
 		if ('themePause' in c) play()

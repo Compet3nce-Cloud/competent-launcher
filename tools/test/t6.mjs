@@ -21,9 +21,9 @@ export default async ({ go, shot, click, page, wait, bad }) => {
 	const drag=async dx=>{const X=b.x+b.width/2,Y=b.y+b.height/2;await page.mouse.move(X,Y);await page.mouse.down();await page.mouse.move(X+dx,Y,{steps:5});await page.mouse.up();await wait(150)}
 	for(let i=0;i<4;i++){await drag(100);await c.screenshot({path:`out/c${i}.png`})}
 	const ink=()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(async()=>{const c=document.querySelector('.ward canvas');const {Doll}=await import('/js/skin3d.js');const o=document.createElement('canvas');o.width=c.width;o.height=c.height;const g=o.getContext('2d');c.dispatchEvent(new PointerEvent('pointerdown',{pointerId:1,button:2}));await new Promise(r=>setTimeout(r,80));r(c.toDataURL().length)})))
-	await page.evaluate(()=>{const g=document.querySelector('.ward canvas').getContext('webgl');const e=g.getExtension('WEBGL_lose_context');e.loseContext();setTimeout(()=>e.restoreContext(),300)}); await wait(1200); await c.screenshot({path:'out/c4.png'})
+	await page.evaluate(()=>{const g=document.querySelector('.ward canvas').getContext('webgl2');const e=g.getExtension('WEBGL_lose_context');e.loseContext();setTimeout(()=>e.restoreContext(),300)}); await wait(1200); await c.screenshot({path:'out/c4.png'})
 	await click('Skins'); await tile('Hoodie'); await wait(500); await click('Vanilla'); await wait(700); await shot('w4')
-	await click('Client'); await click('Share them'); await wait(600); ok('goes to its settings', await page.evaluate(()=>/Themes and wardrobe/.test(document.getElementById('page').textContent)))
+	await click('Client'); const late=()=>page.evaluate(()=>/will show it after a restart/.test(document.getElementById('page').textContent)); const run=async x=>{await page.evaluate(x=>{for(const i of MOCK.instances)if(i.client)i.state=x;MOCK.emit('changed','instances')},x); await wait(600)}; await run('stopped'); ok('nothing runs, nothing said', !await late()); await run('running'); ok('a running game gets it later', await late())
 	await go('settings','sharing'); await shot('g1'); await go('cosmetics','themes'); await wait(400); await shot('g2')
 	await go('instance','competent','client'); ok('nothing left of it', await page.evaluate(()=>!/Mods and options/.test(document.body.textContent)))
 }

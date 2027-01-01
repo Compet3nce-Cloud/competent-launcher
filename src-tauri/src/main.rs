@@ -288,7 +288,7 @@ async fn media_list(kind: String) -> R {
 #[tauri::command]
 async fn media_small(path: PathBuf) -> R {
     // only pictures the launcher shows anyway
-    work(move || { if !path.starts_with(modrinth_app::profiles()) { bail!("Unknown picture") } Ok(json!(game::small(&path, 420)?)) }).await
+    work(move || { if !path.starts_with(modrinth_app::profiles()) { bail!("Unknown picture") } Ok(json!(game::small(&path, media::TILE)?)) }).await
 }
 #[tauri::command]
 async fn media_delete(id: String, kind: String, file: String) -> R<()> { work(move || util::bin(&game::media(&game_of(&id)?, &kind, &file)?)).await }

@@ -53,7 +53,7 @@ fn read(kind: &str, id: &str, d: &Path) -> Result<Value> {
         "kind": kind, "id": id, "name": name, "type": j["type"].as_str().unwrap_or("image"), "video": video, "source": source, "audio": audio,
         "sound": j["sound"] == true, "crop": if crop_ok { c.clone() } else { Value::Null }, "url": j["url"], "original": j["original"],
         "trimStart": j["trimStart"], "trimEnd": j["trimEnd"], "time": time, "size": util::size_of(d),
-        "preview": video.then(|| media::preview_file(kind, id, time)).filter(|p| p.is_file()),
+        "preview": video.then(|| media::preview_file(kind, id, &source)).filter(|p| p.is_file()),
     }))
 }
 
@@ -61,8 +61,8 @@ fn read(kind: &str, id: &str, d: &Path) -> Result<Value> {
 pub fn black_hole() -> Option<Value> {
     let f = paths::home().join(".competentclient").join("black_hole.ccv");
     let time = util::mtime(&f);
-    f.is_file().then(|| json!({"kind": "themes", "id": "black_hole", "name": "Black Hole", "type": "video", "video": true, "source": f, "audio": null, "sound": false, "crop": null,
-        "builtIn": true, "time": time, "preview": Some(media::preview_file("themes", "black_hole", time)).filter(|p| p.is_file())}))
+    f.is_file().then(|| json!({"kind": "themes", "id": "black_hole", "name": "Black Hole", "type": "video", "video": true, "source": &f, "audio": null, "sound": false, "crop": null,
+        "builtIn": true, "time": time, "preview": Some(media::preview_file("themes", "black_hole", &f)).filter(|p| p.is_file())}))
 }
 
 pub fn list(kind: &str) -> Result<Vec<Value>> {

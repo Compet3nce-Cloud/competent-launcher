@@ -223,7 +223,7 @@ export async function edit(o) {
 		const v = s.video, t = s.end - s.start, fps = Math.min(60, Math.max(1, Math.round(v.fps)))
 		if (!side) { const k = Math.min(1, 2560 / v.width, 1440 / v.height); return t * Math.min(fps, Math.min(v.width, v.height) > 1080 || t > 60 ? 30 : 60) * v.width * v.height * k * k * .045 }
 		const c = cut(s), w = v.width * c.width, hh = v.height * c.height
-		const [W, H] = part ? (() => { const m = { panel: [1600, 1080], sidebar: [640, 1080] }[o.look] || [800, 400], k = Math.min(1, m[0] / w, m[1] / hh); return [w * k, hh * k] })() : kind === 'wallpapers' ? [Math.min(600, w), Math.min(600, w) / ratio()] : (() => { const r = RATIO[kind], k = Math.min(67, Math.max(12, w / 10)); return [k * 10, k * 10 / r] })()
+		const [W, H] = part ? (() => { const m = { panel: [2560, 1440], sidebar: [960, 1440] }[o.look] || [800, 400], k = Math.min(1, m[0] / w, m[1] / hh); return [w * k, hh * k] })() : kind === 'wallpapers' ? [Math.min(600, w), Math.min(600, w) / ratio()] : (() => { const r = RATIO[kind], k = Math.min(67, Math.max(12, w / 10)); return [k * 10, k * 10 / r] })()
 		return t * fps * W * H * (.06 + 40 / H)
 	}
 	function times() {

@@ -24,7 +24,7 @@ pub async fn moving(t: &Task, name: &str) -> Result<PathBuf> {
     let (d, j) = open(name)?;
     let src = source(&d, &j).ok_or_else(|| anyhow!("The video is missing"))?;
     let large = LARGE.contains(&name.split('-').next().unwrap_or(""));
-    let to = paths::cache().join("previews").join(format!("look-{name}.{}", if large { "mp4" } else { "webp" }));
+    let to = paths::cache().join("previews").join(format!("look-{name}.{}", if large { "4k.mp4" } else { "webp" }));
     media::part(t, &src, &to, large).await?;
     Ok(to)
 }
@@ -63,8 +63,8 @@ pub fn picture(name: &str) -> Result<(PathBuf, u32)> {
         if let Some(m) = f("moving") { let w = size(&m)?; return Ok((m, w)) }
         (f("source").ok_or_else(|| anyhow!("The picture is missing"))?, serde_json::from_value::<Crop>(j["crop"].clone()).ok().filter(|c| c.width > 0.0 && !c.fit), j["type"].as_str().is_some_and(|t| !t.eq_ignore_ascii_case("image")))
     };
-    if !video && crop.is_none() && size(&file)? <= 2560 { let w = size(&file)?; return Ok((file, w)) }
-    let to = paths::cache().join("small").join(format!("look-{name}.png"));
+    if !video && crop.is_none() && size(&file)? <= 3840 { let w = size(&file)?; return Ok((file, w)) }
+    let to = paths::cache().join("small").join(format!("look-{name}-4k.png"));
     if !to.is_file() {
         let mut i = if video {
             let mut f = fs::File::open(&file)?;
@@ -72,7 +72,7 @@ pub fn picture(name: &str) -> Result<(PathBuf, u32)> {
             image::load_from_memory(&media::pack_frame(&mut f, &p, 0)?)?
         } else { image::load_from_memory(&fs::read(&file)?)? };
         if let Some(c) = crop.filter(|_| !video) { i = cut(i, &c) }
-        if i.width() > 2560 { i = i.resize(2560, 20_000, image::imageops::FilterType::Triangle) }
+        if i.width() > 3840 { i = i.resize(3840, 20_000, image::imageops::FilterType::Triangle) }
         let mut b = std::io::Cursor::new(vec![]);
         i.write_to(&mut b, image::ImageFormat::Png)?;
         util::write(&to, b.get_ref())?;
@@ -130,7 +130,7 @@ pub async fn save(t: &Task, r: Save) -> Result<String> {
             if gif { j["moving"] = json!("moving.gif") }
             j
         } else if let Some(v) = &r.video {
-            let most = match r.part.as_str() { "window" => (1600.0, 1080.0), "side" => (640.0, 1080.0), _ => (800.0, 400.0) };
+            let most = match r.part.as_str() { "window" => (2560.0, 1440.0), "side" => (960.0, 1440.0), _ => (800.0, 400.0) };
             let width = media::look(t, v, r.start, r.end, crop.as_ref(), if r.ratio > 0.0 { r.ratio } else { 1.6 }, most, &d).await?;
             let old = r.old.as_deref().filter(|_| r.piece).and_then(|n| open(n).ok()).map(|x| x.1).unwrap_or(Value::Null);
             let mut j = json!({"name": "", "type": if v.url.is_some() { "youtube" } else { "video" }, "source": "video.ccv", "sound": false, "width": width, "url": v.url,
@@ -178,7 +178,7 @@ pub fn tidy() {
     for n in util::subfolders(&dir()) {
         if good(&n) && !all.contains(&n) && util::now() - util::mtime(&dir().join(&n)) > 86_400_000 {
             let _ = fs::remove_dir_all(dir().join(&n));
-            for e in ["mp4", "webp"] { let _ = fs::remove_file(paths::cache().join("previews").join(format!("look-{n}.{e}"))); }
+            for e in ["mp4", "4k.mp4", "webp"] { let _ = fs::remove_file(paths::cache().join("previews").join(format!("look-{n}.{e}"))); }
         }
     }
 }

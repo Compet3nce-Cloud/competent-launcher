@@ -26,10 +26,6 @@ pub struct Share {
     pub vanilla: bool,
 }
 
-impl Share {
-    pub fn any(&self) -> bool { self.client || self.configs || self.cosmetics || self.vanilla }
-}
-
 type Map = BTreeMap<String, String>;
 
 /// How everything was after the last time.
@@ -44,6 +40,11 @@ struct Last {
     /// What came into the library from an instance that shares nothing, as it was there; and what was worn there.
     gathered: BTreeMap<String, Map>,
     worn: Map,
+    /// Which of the launcher's picks it has (key -> when they were made), and what it had while it could not take one.
+    picked: BTreeMap<String, i64>,
+    waiting: BTreeMap<String, Option<String>>,
+    /// Items that were the same here and there.
+    same: BTreeMap<String, Map>,
 }
 
 fn last_file(id: &str) -> PathBuf { paths::instance(id).join("synced.json") }
@@ -171,13 +172,15 @@ pub fn client_set(change: &serde_json::Map<String, Value>) -> Result<()> {
         let f = client_saved().join("settings.properties");
         let mut p = read_props(&f);
         let old = p.clone();
+        pick(change)?;
         for (k, v) in change {
             match v { Value::Null => { p.remove(k); } Value::String(s) => { p.insert(k.clone(), s.clone()); } x => { p.insert(k.clone(), x.to_string()); } }
         }
-        if p == old { return Ok(()) }
-        keep("client")?;
-        util::write(&f, props::write(&p).as_bytes())?;
-        note("client", "the launcher");
+        if p != old {
+            keep("client")?;
+            util::write(&f, props::write(&p).as_bytes())?;
+            note("client", "the launcher");
+        } else if !change.keys().any(|k| delivered(k)) { return Ok(()) }
     }
     task::changed("saved");
     soon();
@@ -186,6 +189,131 @@ pub fn client_set(change: &serde_json::Map<String, Value>) -> Result<()> {
 
 /// What of the client's folder goes along with its settings. Maps, replays, chats and friends stay where they are.
 const ALONG: [&str; 7] = ["anvil-names.json", "item-names.json", "kit-items.json", "kit-presets", "kits", "look", "profiles"];
+
+// ---------- what is picked here appears in every client ----------
+
+/// Themes and the wardrobe reach every instance that has the client, also one that shares nothing else.
+fn delivered(key: &str) -> bool { library::PICKS.iter().any(|p| p.1 == key) || ["animateThemes", "themeSound", "themeVolume"].contains(&key) }
+
+#[derive(Serialize, Deserialize, Clone)]
+struct Pick { value: Option<String>, time: i64 }
+
+fn picks_file() -> PathBuf { paths::saved().join("picks.json") }
+fn picks() -> BTreeMap<String, Pick> { util::load_json(&picks_file()).unwrap_or_default() }
+
+/// Remembers what somebody picked in the launcher itself, and when.
+fn pick(change: &serde_json::Map<String, Value>) -> Result<()> {
+    if !change.keys().any(|k| delivered(k)) { return Ok(()) }
+    let mut all = picks();
+    for (k, v) in change.iter().filter(|(k, _)| delivered(k)) {
+        let value = match v { Value::Null => None, Value::String(s) => Some(s.clone()), x => Some(x.to_string()) };
+        let time = all.get(k).map_or(0, |p| p.time + 1).max(util::now());
+        all.insert(k.clone(), Pick { value, time });
+    }
+    util::save_json(&picks_file(), &all)
+}
+
+/// A client that takes changes while it runs makes this folder when it starts. It reads picks.json in it, {set: {key: value or
+/// null}}, looks at its items again, and deletes the file once the settings are saved.
+fn inbox(client: &Path) -> PathBuf { client.join("launcher") }
+pub fn listens(client: &Path) -> bool { inbox(client).is_dir() }
+
+#[derive(Serialize, Deserialize, Default)]
+#[serde(default)]
+struct Inbox { set: BTreeMap<String, Option<String>> }
+
+/// Brings what was picked or changed in the launcher to an instance with the client. Each pick goes there once: what is picked in
+/// the client later stays.
+fn deliver(client: &Path, lib: &Path, picks: &BTreeMap<String, Pick>, last: &mut Last, running: bool, shares: bool) -> Result<()> {
+    let listens = listens(client);
+    let now = !running || listens;
+    let mut items = false;
+    // an item that was the same here and there, and was changed here
+    for kind in library::KINDS {
+        let same = last.same.entry(kind.into()).or_default();
+        for id in library::ids(client, kind) {
+            let (here, there) = (lib.join(kind).join(&id), client.join(kind).join(&id));
+            let (Some(a), Some(b)) = (item_stamp(&here, kind), item_stamp(&there, kind)) else { continue };
+            if a != b {
+                if shares || !now || same.get(&id) != Some(&b) { continue }
+                put_item(&here, &there, kind)?;
+                last.gathered.entry(kind.into()).or_default().insert(id.clone(), a.clone());
+                items = true;
+            }
+            same.insert(id, a);
+        }
+    }
+    let f = client.join("settings.properties");
+    let old = read_props(&f);
+    let mut set: BTreeMap<String, Option<String>> = BTreeMap::new();
+    for (k, p) in picks {
+        if last.picked.get(k).is_some_and(|t| *t >= p.time) { continue }
+        if !now { last.waiting.entry(k.clone()).or_insert_with(|| old.get(k).cloned()); continue }
+        // while it could not take it, something else was picked there
+        if last.waiting.remove(k).is_some_and(|w| w.as_ref() != old.get(k)) { last.picked.insert(k.clone(), p.time); continue }
+        let mut value = p.value.clone();
+        if let Some((kind, _, pre)) = library::PICKS.iter().find(|x| x.1 == k) {
+            if let Some(id) = value.as_deref().and_then(|v| v.strip_prefix(pre)).filter(|i| library::good_id(i)).map(str::to_string) {
+                if let Some(a) = item_stamp(&lib.join(kind).join(&id), kind) {
+                    let to = place(client, lib, kind, &id, &a, last);
+                    let there = client.join(kind).join(&to);
+                    if item_stamp(&there, kind).as_ref() != Some(&a) { put_item(&lib.join(kind).join(&id), &there, kind)?; items = true }
+                    last.gathered.entry(kind.to_string()).or_default().insert(to.clone(), a.clone());
+                    if to == id { last.same.entry(kind.to_string()).or_default().insert(to.clone(), a); }
+                    value = Some(format!("{pre}{to}"));
+                } else if !pre.is_empty() { last.picked.insert(k.clone(), p.time); continue } // deleted since
+            }
+        }
+        if library::PICKS.iter().any(|p| p.1 == k) { match &value { Some(v) => last.worn.insert(k.clone(), v.clone()), None => last.worn.remove(k) }; }
+        set.insert(k.clone(), value);
+        last.picked.insert(k.clone(), p.time);
+    }
+    let file = inbox(client).join("picks.json");
+    let before: Inbox = util::load_json(&file).unwrap_or_default();
+    if running {
+        if listens && (items || !set.is_empty()) {
+            let mut all = before;
+            all.set.extend(set);
+            util::save_json(&file, &all)?;
+        }
+        return Ok(());
+    }
+    // the game ended before it took them
+    let mut all = before.set;
+    all.extend(set);
+    if !all.is_empty() {
+        let mut new = old.clone();
+        for (k, v) in all { match v { Some(v) => new.insert(k, v), None => new.remove(&k) }; }
+        if !f.exists() { fresh(&mut new) }
+        if new != old { util::write(&f, props::write(&new).as_bytes())? }
+    }
+    if file.exists() { util::retry(|| fs::remove_file(&file))? }
+    Ok(())
+}
+
+/// The name an item gets in the instance: its own, unless something else that came from there has that name.
+fn place(client: &Path, lib: &Path, kind: &str, id: &str, stamp: &str, last: &Last) -> String {
+    let free = |id: &str| {
+        let d = client.join(kind).join(id);
+        if !d.exists() { return true }
+        let Some(there) = item_stamp(&d, kind) else { return true };
+        if there == stamp || last.same.get(kind).and_then(|m| m.get(id)) == Some(&there) { return true }
+        // an older version of it, unless the launcher has it as a thing of its own
+        last.gathered.get(kind).and_then(|m| m.get(id)) == Some(&there) && !library::ids(lib, kind).iter().any(|o| item_stamp(&lib.join(kind).join(o), kind).as_ref() == Some(&there))
+    };
+    if free(id) { return id.into() }
+    (2..).map(|n| format!("{id}-{n}")).find(|n| free(n)).unwrap()
+}
+
+/// As the client starts on its own for the first time: mods off, and its short tour.
+fn fresh(p: &mut Props) {
+    if p.contains_key("guide.seen") { return }
+    p.insert("mods.startOff".into(), "true".into());
+    p.insert("guide.seen".into(), "false".into());
+}
+
+/// The picks an instance with the client did not get yet.
+fn pending(last: &Last) -> BTreeSet<String> { picks().into_iter().filter(|(k, p)| last.picked.get(k).is_none_or(|t| *t < p.time)).map(|x| x.0).collect() }
 
 // ---------- doing it ----------
 
@@ -230,15 +358,18 @@ pub fn write_options(f: &Path, change: &Map, add: bool) -> Result<()> {
 /// Brings an instance and what is saved together. Returns whether the saved side changed.
 pub fn instance(i: &Instance, running: bool) -> Result<bool> {
     if !i.ready() { return Ok(false) }
-    if !i.share.any() { return gather(i) }
-    let _w = WORK.lock().unwrap_or_else(|e| e.into_inner());
     let Some(game) = i.game() else { return Ok(false) };
     if !game.is_dir() { return Ok(false) }
+    // first what was made there, so that nothing of it is written over
+    let came = gather(i)?;
+    let _w = WORK.lock().unwrap_or_else(|e| e.into_inner());
     let f = last_file(&i.id);
     let mut last: Last = util::load_json(&f).unwrap_or_default();
     let before = serde_json::to_string(&last)?;
     let client = paths::client_dir(&game);
     let mut changed = false;
+    let mine = crate::client::installed(&game).is_some();
+    if mine { deliver(&client, &paths::library(), &picks(), &mut last, running, i.share.cosmetics)? }
     if i.share.cosmetics { changed |= cosmetics(i, &client, &mut last, running)? }
     if !running {
         if i.share.client { changed |= client_part(i, &client, &mut last)? }
@@ -247,7 +378,7 @@ pub fn instance(i: &Instance, running: bool) -> Result<bool> {
     }
     if serde_json::to_string(&last)? != before { util::save_json(&f, &last)? }
     drop(_w);
-    Ok(gather(i)? || changed)
+    Ok(gather(i)? || changed || came)
 }
 
 /// What somebody makes in the client comes into the library, also from instances that share nothing. Nothing changes in the
@@ -265,11 +396,13 @@ pub fn gather(i: &Instance) -> Result<bool> {
     let mut p = if follow { read_props(&client.join("settings.properties")) } else { Props::default() };
     let worn: Map = library::PICKS.iter().filter_map(|(_, k, _)| Some((k.to_string(), p.get(*k)?.clone()))).collect();
     if !i.share.cosmetics { came |= gather_items(&client, &paths::library(), &mut last.gathered, &mut p)? }
-    if follow && worn != last.worn {
+    // what was picked here and is on its way counts more than what it still has
+    let busy = pending(&last);
+    if follow && worn != last.worn && !inbox(&client).join("picks.json").exists() {
         let f = client_saved().join("settings.properties");
         let mut s = read_props(&f);
         let old = s.clone();
-        for (k, v) in &worn { if last.worn.get(k) != Some(v) { s.insert(k.clone(), p[k].clone()); } }
+        for (k, v) in &worn { if last.worn.get(k) != Some(v) && !busy.contains(k) { s.insert(k.clone(), p[k].clone()); } }
         if s != old {
             keep("client")?;
             util::write(&f, props::write(&s).as_bytes())?;
@@ -337,11 +470,7 @@ fn client_part(i: &Instance, client: &Path, last: &mut Last) -> Result<bool> {
             util::write(&hf, props::write(&here).as_bytes())?;
         }
         if !here.is_empty() && new != there {
-            if !tf.exists() && !here.contains_key("guide.seen") {
-                // as the client starts on its own for the first time: mods off, and its short tour
-                new.insert("mods.startOff".into(), "true".into());
-                new.insert("guide.seen".into(), "false".into());
-            }
+            if !tf.exists() { fresh(&mut new) }
             util::write(&tf, props::write(&new).as_bytes())?;
         }
     }
@@ -453,6 +582,8 @@ fn put_item(from: &Path, to: &Path, kind: &str) -> Result<()> {
 fn cosmetics(i: &Instance, client: &Path, last: &mut Last, running: bool) -> Result<bool> {
     let lib = paths::library();
     let mut pulled = false;
+    // a game that takes changes looks at them again; any other one still has the files open
+    let (still, mut told) = (running && !listens(client), false);
     for kind in library::KINDS {
         let of = |base: &Path| -> Map { library::ids(base, kind).into_iter().filter_map(|id| { let s = item_stamp(&base.join(kind).join(&id), kind)?; Some((id, s)) }).collect() };
         let l = last.library.entry(kind.into()).or_default();
@@ -479,8 +610,8 @@ fn cosmetics(i: &Instance, client: &Path, last: &mut Last, running: bool) -> Res
         for (id, d) in todo {
             let (h, t) = (lib.join(kind).join(&id), client.join(kind).join(&id));
             match d {
-                Do::Push if running && t.exists() => skipped.push(id),
-                Do::Push => put_item(&h, &t, kind)?,
+                Do::Push if still && t.exists() => skipped.push(id),
+                Do::Push => { put_item(&h, &t, kind)?; told = true }
                 Do::Pull => { put_item(&t, &h, kind)?; pulled = true }
                 Do::DropHere => { library::drop_item(&lib, kind, &id)?; pulled = true }
                 Do::DropThere if running => skipped.push(id),
@@ -493,6 +624,10 @@ fn cosmetics(i: &Instance, client: &Path, last: &mut Last, running: bool) -> Res
         *l = now;
         l.extend(kept);
     }
+    if told && running && !still {
+        let file = inbox(client).join("picks.json");
+        util::save_json(&file, &util::load_json::<Inbox>(&file).unwrap_or_default())?;
+    }
     Ok(pulled)
 }
 
@@ -500,12 +635,12 @@ fn cosmetics(i: &Instance, client: &Path, last: &mut Last, running: bool) -> Res
 pub fn all() {
     gather_all();
     let Ok(list) = instances::list() else { return };
-    let part: Vec<&Instance> = list.iter().filter(|i| i.share.any() && i.ready()).collect();
+    let part: Vec<&Instance> = list.iter().filter(|i| i.ready()).collect();
     let mut any = false;
     for round in 0..2 {
         let mut changed = false;
         for i in &part {
-            match instance(i, instances::is_running(&i.id)) {
+            match instance(i, !instances::state(&i.id).is_empty()) {
                 Ok(c) => changed |= c,
                 Err(e) => if round == 0 { task::emit("note", json!({"text": format!("{} could not be synced: {}", i.name, task::text(&e)), "bad": true})) },
             }
@@ -584,6 +719,64 @@ mod tests {
         fs::remove_dir_all(c.join("capes/sun")).unwrap();
         assert!(!gather_items(&c, &l, &mut seen, &mut p).unwrap());
         assert!(!l.join("capes/red").exists() && l.join("capes/sun-2").exists() && c.join("capes/red").exists());
+        fs::remove_dir_all(d).unwrap();
+    }
+    #[test]
+    fn picked_in_the_launcher() {
+        let d = std::env::temp_dir().join(format!("cl-{:x}", rand::random::<u32>()));
+        let (c, l) = (d.join("client"), d.join("lib"));
+        let make = |base: &Path, id: &str, name: &str| {
+            util::write(&base.join("capes").join(id).join("cape.json"), json!({"name": name, "source": "p.png"}).to_string().as_bytes()).unwrap();
+            util::write(&base.join("capes").join(id).join("p.png"), name.as_bytes()).unwrap();
+        };
+        let name = |id: &str| util::load_json::<Value>(&c.join("capes").join(id).join("cape.json")).map(|v| v["name"].as_str().unwrap_or("").to_string()).unwrap_or_default();
+        let set = || read_props(&c.join("settings.properties"));
+        let save = |k: &str, v: &str| { let mut p = set(); p.insert(k.into(), v.into()); util::write(&c.join("settings.properties"), props::write(&p).as_bytes()).unwrap() };
+        let mut picks = BTreeMap::new();
+        let mut time = 0;
+        let mut pick = |p: &mut BTreeMap<String, Pick>, v: &str| { time += 1; p.insert("capeChoice".to_string(), Pick { value: Some(v.into()), time }); };
+        let mut last = Last::default();
+        // a game that never started: the item comes along, and the client still begins with its tour
+        make(&l, "red", "Red");
+        pick(&mut picks, "custom/red");
+        deliver(&c, &l, &picks, &mut last, false, false).unwrap();
+        assert_eq!((name("red"), set()["capeChoice"].as_str(), set()["guide.seen"].as_str()), ("Red".into(), "custom/red", "false"));
+        // picked in the client later: stays, and comes only once
+        save("capeChoice", "vanilla");
+        deliver(&c, &l, &picks, &mut last, false, false).unwrap();
+        assert_eq!(set()["capeChoice"], "vanilla");
+        // changed here: changes there; changed there: stays
+        make(&l, "red", "Dark red");
+        deliver(&c, &l, &picks, &mut last, false, false).unwrap();
+        assert_eq!(name("red"), "Dark red");
+        make(&c, "red", "Pink");
+        deliver(&c, &l, &picks, &mut last, false, false).unwrap();
+        assert_eq!(name("red"), "Pink");
+        // something else of that name stays, too
+        make(&c, "sun", "Sun of the client");
+        make(&l, "sun", "Sun of the launcher");
+        pick(&mut picks, "custom/sun");
+        deliver(&c, &l, &picks, &mut last, false, false).unwrap();
+        assert_eq!((name("sun"), name("sun-2"), set()["capeChoice"].as_str()), ("Sun of the client".into(), "Sun of the launcher".into(), "custom/sun-2"));
+        // an old client that runs gets it afterwards, unless something was picked there meanwhile
+        pick(&mut picks, "none");
+        deliver(&c, &l, &picks, &mut last, true, false).unwrap();
+        assert_eq!(set()["capeChoice"], "custom/sun-2");
+        deliver(&c, &l, &picks, &mut last, false, false).unwrap();
+        assert_eq!(set()["capeChoice"], "none");
+        pick(&mut picks, "custom/red");
+        deliver(&c, &l, &picks, &mut last, true, false).unwrap();
+        save("capeChoice", "essential");
+        deliver(&c, &l, &picks, &mut last, false, false).unwrap();
+        assert_eq!(set()["capeChoice"], "essential");
+        // one that listens gets it at once, and what it did not take before it ended is not lost
+        fs::create_dir_all(inbox(&c)).unwrap();
+        pick(&mut picks, "vanilla");
+        deliver(&c, &l, &picks, &mut last, true, false).unwrap();
+        let file = inbox(&c).join("picks.json");
+        assert_eq!((util::load_json::<Inbox>(&file).unwrap().set["capeChoice"].as_deref(), set()["capeChoice"].as_str()), (Some("vanilla"), "essential"));
+        deliver(&c, &l, &picks, &mut last, false, false).unwrap();
+        assert_eq!((set()["capeChoice"].as_str(), file.exists()), ("vanilla", false));
         fs::remove_dir_all(d).unwrap();
     }
     #[test]

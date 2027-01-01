@@ -90,7 +90,7 @@ impl Instance {
             "id": self.id, "name": self.name, "ownName": self.own_name, "path": g, "made": self.made, "mc": self.mc, "loader": self.loader, "loaderVersion": self.loader_version,
             "icon": icon, "iconTime": icon.as_deref().map(util::mtime), "group": self.group, "notes": self.notes, "favorite": self.favorite, "share": self.share, "vanillaLook": self.vanilla_look, "backup": self.backup,
             "created": e.map(|e| e.created), "lastPlayed": e.map(|e| e.last_played).unwrap_or(0).max(self.last_played), "played": e.map(|e| e.played * 1000).unwrap_or(0).max(self.played_ms), "launches": self.launches,
-            "client": g.as_deref().and_then(client::installed), "waiting": self.waiting.is_some(), "stage": e.map(|e| e.stage.clone()), "missing": g.as_deref().is_some_and(|g| !g.is_dir()),
+            "client": g.as_deref().and_then(client::installed), "live": g.as_deref().is_some_and(|g| sync::listens(&paths::client_dir(g))), "waiting": self.waiting.is_some(), "stage": e.map(|e| e.stage.clone()), "missing": g.as_deref().is_some_and(|g| !g.is_dir()),
             "project": e.and_then(|e| e.project.clone()), "packVersion": e.and_then(|e| e.version.clone()), "state": state(&self.id), "busy": task::busy(&self.id),
         })
     }

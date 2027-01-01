@@ -7,6 +7,11 @@ bad=0
 for f in sorted(glob.glob('/home/user/modrinth-code/packages/app-lib/migrations/*.sql')):
     try: c.executescript(open(f).read())
     except Exception as e: bad+=1; print(os.path.basename(f),e)
+if not c.execute("SELECT 1 FROM sqlite_master WHERE name='instances'").fetchone(): # without the app's source: only what the launcher reads
+    c.executescript("""CREATE TABLE settings(custom_dir TEXT); INSERT INTO settings VALUES(NULL);
+    CREATE TABLE instances(id TEXT PRIMARY KEY,path TEXT,applied_content_set_id TEXT,install_stage TEXT,launcher_feature_version TEXT,name TEXT,icon_path TEXT,created INT,modified INT,last_played INT,submitted_time_played INT DEFAULT 0,recent_time_played INT DEFAULT 0);
+    CREATE TABLE instance_content_sets(id TEXT PRIMARY KEY,instance_id TEXT,name TEXT,source_kind TEXT,status TEXT,game_version TEXT,loader TEXT,loader_version TEXT,created INT,modified INT);
+    CREATE TABLE instance_links(instance_id TEXT,modrinth_project_id TEXT,modrinth_version_id TEXT);""")
 c.commit()
 for t in ('instances','instance_content_sets','instance_links'):
     print(t,[(r[1],r[2],r[3],r[4]) for r in c.execute(f'PRAGMA table_info({t})')])

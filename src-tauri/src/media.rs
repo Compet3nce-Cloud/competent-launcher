@@ -14,8 +14,11 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 /// Longest part of a video that can be used, and the longest YouTube video (seconds).
 const MAX_THEME: f64 = 600.0;
 const MAX_YOUTUBE: f64 = 3600.0;
+/// Largest pictures of a theme's frame pack: what the client decodes in time. The launcher itself shows up to 4K, see `large`.
 const MAX_W: u32 = 2560;
 const MAX_H: u32 = 1440;
+/// Width of the pictures on tiles: sharp on a 4K screen, too.
+pub const TILE: u32 = 960;
 
 // ---------- the programs ----------
 
@@ -217,7 +220,7 @@ async fn try_youtube(t: &Task, url: &str) -> Result<Video> {
     t.status("Downloading the video");
     let d = work()?;
     let mut get = base;
-    get.extend(s(&["-f", "bv*[height<=1440][protocol^=http]+ba[protocol^=http]/b[protocol^=http]/bv*+ba/b", "-S", "res:1440,fps", "--merge-output-format", "mkv", "--newline", "--progress", "--no-part",
+    get.extend(s(&["-f", "bv*[height<=2160][protocol^=http]+ba[protocol^=http]/b[protocol^=http]/bv*+ba/b", "-S", "res:2160,fps", "--merge-output-format", "mkv", "--newline", "--progress", "--no-part",
         "--progress-template", "download:CCP %(progress._percent_str)s", "-o", "source.%(ext)s", "-P"]));
     get.extend([d.to_string_lossy().to_string(), "--".into(), url.into()]);
     lines(t, yt, &get, |l| if let Some(p) = l.strip_prefix("CCP ").and_then(|p| p.trim().trim_end_matches('%').trim().parse::<f32>().ok()) { t.progress(p / 100.0) }).await?;
@@ -235,7 +238,7 @@ pub async fn playable(t: &Task, v: &Video) -> Result<PathBuf> {
     let out = work()?.join("play.mp4");
     let mut a = s(&["-nostdin", "-v", "error", "-y", "-progress", "pipe:1", "-i"]);
     a.push(v.path.to_string_lossy().to_string());
-    a.extend(s(&["-sn", "-vf", "scale=iw*sar:ih,scale=w='min(1280,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24", "-pix_fmt", "yuv420p", "-g", "30", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart"]));
+    a.extend(s(&["-sn", "-vf", "scale=iw*sar:ih,scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24", "-pix_fmt", "yuv420p", "-g", "30", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart"]));
     a.push(out.to_string_lossy().to_string());
     lines(t, need("ffmpeg")?, &a, |l| if let Some(us) = l.strip_prefix("out_time_us=").and_then(|x| x.parse::<f64>().ok()) { t.progress((us / 1e6 / v.seconds) as f32) }).await?;
     Ok(out)
@@ -275,13 +278,13 @@ pub fn pack_frame(f: &mut fs::File, p: &Pack, i: u32) -> Result<Vec<u8>> {
 pub fn thumb(kind: &str, id: &str) -> Result<PathBuf> {
     let it = library::item(kind, id)?;
     let src = PathBuf::from(it["source"].as_str().unwrap_or(""));
-    if it["video"] != true { return crate::game::small(&src, 520) }
-    let to = paths::cache().join("small").join(format!("{kind}-{id}-{}.jpg", it["time"]));
+    if it["video"] != true { return crate::game::small(&src, TILE) }
+    let to = paths::cache().join("small").join(format!("{kind}-{id}-{}-{TILE}.jpg", it["time"]));
     if !to.is_file() {
         let mut f = fs::File::open(&src)?;
         let p = pack_open(&mut f)?;
         let i = image::load_from_memory(&pack_frame(&mut f, &p, p.count / 2)?)?;
-        let i = if i.width() > 520 { i.thumbnail(520, 2000) } else { i };
+        let i = if i.width() > TILE { i.thumbnail(TILE, TILE * 4) } else { i };
         let mut b = std::io::Cursor::new(vec![]);
         i.to_rgb8().write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(&mut b, 84))?;
         util::write(&to, b.get_ref())?;
@@ -303,27 +306,52 @@ pub fn still(kind: &str, id: &str) -> Result<PathBuf> {
     Ok(to)
 }
 
-pub fn preview_file(kind: &str, id: &str, time: i64) -> PathBuf { paths::cache().join("previews").join(format!("{kind}-{id}-{time}.mp4")) }
+/// Named after its pack, so that a new name or crop of the item does not make it again.
+pub fn preview_file(kind: &str, id: &str, pack: &Path) -> PathBuf {
+    let size = fs::metadata(pack).map(|m| m.len()).unwrap_or(0);
+    paths::cache().join("previews").join(format!("{kind}-{id}-v{}x{size}.mp4", util::mtime(pack)))
+}
+
+/// Older ones of the same item.
+fn drop_previews(kind: &str, id: &str, but: &Path) {
+    for e in fs::read_dir(paths::cache().join("previews")).into_iter().flatten().flatten() {
+        let n = e.file_name().to_string_lossy().to_string();
+        let own = n.strip_prefix(&format!("{kind}-{id}-")).and_then(|r| r.strip_suffix(".mp4")).is_some_and(|r| r.trim_start_matches('v').bytes().all(|b| b.is_ascii_digit() || b == b'x'));
+        if own && e.path() != but { let _ = fs::remove_file(e.path()); }
+    }
+}
+
+/// A theme's video for the launcher in up to 4K, straight from the original: its frame pack is smaller than that.
+async fn large(t: &Task, v: &Video, start: f64, length: f64, fps: u32) -> Result<PathBuf> {
+    t.status("Preparing the video in 4K");
+    let dir = paths::cache().join("previews");
+    fs::create_dir_all(&dir)?;
+    let to = dir.join(format!("new-{:016x}.part.mp4", rand::random::<u64>()));
+    let mut a = s(&["-nostdin", "-v", "error", "-y", "-progress", "pipe:1", "-ss", &num(start), "-t", &num(length), "-i"]);
+    a.push(v.path.to_string_lossy().to_string());
+    a.extend(s(&["-an", "-sn"]));
+    a.extend(s(MP4).into_iter().map(|x| if x.starts_with("scale=") { format!("fps={fps},scale=iw*sar:ih,{x}") } else { x }));
+    a.push(to.to_string_lossy().to_string());
+    let r = lines(t, need("ffmpeg")?, &a, |l| if let Some(us) = l.strip_prefix("out_time_us=").and_then(|x| x.parse::<f64>().ok()) { t.progress((us / 1e6 / length) as f32) }).await;
+    if r.is_err() { let _ = fs::remove_file(&to); }
+    r.map(|_| to)
+}
 
 /// The pack as a normal video, which the window plays with the graphics card and hardly any work.
 pub async fn preview(t: &Task, kind: &str, id: &str) -> Result<PathBuf> {
     let it = library::item(kind, id)?;
-    let to = preview_file(kind, id, it["time"].as_i64().unwrap_or(0));
+    let src = PathBuf::from(it["source"].as_str().unwrap_or(""));
+    let to = preview_file(kind, id, &src);
     if to.is_file() { return Ok(to) }
     t.status("Preparing the video");
-    let src = PathBuf::from(it["source"].as_str().unwrap_or(""));
     let dir = to.parent().unwrap().to_path_buf();
     fs::create_dir_all(&dir)?;
-    // older ones of the same item
-    for e in fs::read_dir(&dir)?.flatten() {
-        let n = e.file_name().to_string_lossy().to_string();
-        if n.strip_prefix(&format!("{kind}-{id}-")).is_some_and(|r| r.trim_end_matches(".mp4").bytes().all(|b| b.is_ascii_digit())) { let _ = fs::remove_file(e.path()); }
-    }
+    drop_previews(kind, id, &to);
     unpack(t, &src, &to, f64::MAX, &s(MP4)).await?;
     Ok(to)
 }
 
-const MP4: &[&str] = &["-vf", "scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:out_range=tv,setsar=1", "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-movflags", "+faststart"];
+const MP4: &[&str] = &["-vf", "scale=w='min(3840,iw)':h='min(2160,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:out_range=tv,setsar=1", "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-movflags", "+faststart"];
 /// A picture that moves: every button can show it, where a video for each would be far too much.
 const WEBP: &[&str] = &["-vf", "fps=fps='min(20,source_fps)',scale=w='min(560,iw)':h=-1,setsar=1", "-c:v", "libwebp_anim", "-quality", "70", "-compression_level", "2", "-loop", "0"];
 
@@ -361,6 +389,8 @@ async fn unpack(t: &Task, src: &Path, to: &Path, most: f64, how: &[String]) -> R
     let r = finish(c, err).await;
     if r.is_err() { let _ = fs::remove_file(&part); }
     r?;
+    // a sharper one came meanwhile
+    if to.is_file() { let _ = fs::remove_file(&part); return Ok(()) }
     util::retry(|| fs::rename(&part, to))?;
     Ok(())
 }
@@ -408,6 +438,7 @@ pub async fn save(t: &Task, r: Save) -> Result<String> {
     info["name"] = json!(r.name);
     if !r.piece { info["crop"] = json!(crop) }
     let folder = library::fresh()?;
+    let mut sharp = None;
     let done = async {
         if let Some(p) = &r.image {
             info = json!({"name": r.name, "type": "image", "source": picture(p, &folder)?, "sound": false, "trimStart": 0.0, "trimEnd": 0.0, "crop": crop});
@@ -427,6 +458,8 @@ pub async fn save(t: &Task, r: Save) -> Result<String> {
                 let fps = theme_fps(v, end - start);
                 pack(t, v, start, end - start, fps, "scale=iw*sar:ih,crop='min(iw,ih)':'min(iw,ih)',scale=128:128:out_range=full,format=yuvj420p",
                     &format!("scale=iw*sar:ih,scale=w='min({MAX_W},iw)':h='min({MAX_H},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:out_range=full,format=yuvj420p"), &folder).await?;
+                // without it the launcher shows the pack
+                if v.width > MAX_W || v.height > MAX_H { sharp = large(t, v, start, end - start, fps).await.ok(); }
             }
             let keep = |k: &str| old.as_ref().map(|o| o[k].clone()).unwrap_or(Value::Null);
             info = json!({"name": r.name, "type": if v.url.is_some() { "youtube" } else { "video" }, "source": "video.ccv", "audio": sound.then_some("sound.ogg"), "url": v.url,
@@ -444,6 +477,12 @@ pub async fn save(t: &Task, r: Save) -> Result<String> {
         }
     }.await;
     let _ = fs::remove_dir_all(&folder);
+    if let Some(from) = sharp {
+        let to = done.as_ref().ok().and_then(|id| library::item(kind, id).ok().map(|it| preview_file(kind, id, Path::new(it["source"].as_str().unwrap_or("")))));
+        if to.as_ref().is_none_or(|to| util::retry(|| fs::rename(&from, to)).is_err()) { let _ = fs::remove_file(&from); }
+        if let (Ok(id), Some(to)) = (&done, &to) { drop_previews(kind, id, to) }
+        task::changed("library");
+    }
     done
 }
 

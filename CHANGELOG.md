@@ -2,6 +2,13 @@
 
 A big update raises the second number, a small one the third.
 
+## 1.15.12 - 2027-01-01
+- The launcher is sharp on 4K screens: the logo, the black hole in the background, the pictures of themes and screenshots, pictures on capes and shields, and the pictures of the layouts.
+- Theme videos play in up to 4K in the launcher, and YouTube videos are fetched in up to 4K. Save an older theme again to get it in 4K. The client gets the size it plays smoothly.
+- Themes with music have the client's speaker button in the corner: click it to turn the music on or off, hover it for the volume slider. It takes the place of Sound and Volume under Themes, and is as loud as the client at the same percentage.
+- Themes, capes, shields, skins and phone wallpapers you pick or change here appear in Competent Client in every instance, without sharing its settings first. Only these go there. What you pick in the client later stays.
+- A game that is running shows them after a restart.
+
 ## 0.14.12 - 2027-01-01
 - Size of everything changes once the slider is let go, as in the client. Before, the slider moved away while it was dragged.
 

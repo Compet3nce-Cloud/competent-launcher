@@ -68,6 +68,9 @@ function skin64(i) {
 /** The body of a skin part is its first box, the second layer the one after it. */
 const BOX = 36
 
+/** Height of a cape's or shield's picture in pixels: sharp on a 4K screen. */
+const TALL = 1024
+
 export class Doll {
 	constructor(canvas, { still = false } = {}) {
 		this.c = canvas
@@ -91,7 +94,7 @@ export class Doll {
 	begin() {
 		this.parts = null
 		this.tex = {}
-		const g = this.g = this.c.getContext('webgl', { alpha: true, antialias: true, powerPreference: 'low-power', premultipliedAlpha: true })
+		const g = this.g = ['webgl2', 'webgl'].reduce((g, v) => g || this.c.getContext(v, { alpha: true, antialias: true, powerPreference: 'low-power', premultipliedAlpha: true }), null)
 		if (!g) return false
 		const sh = (t, s) => { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); return x }
 		const p = this.p = g.createProgram()
@@ -150,7 +153,10 @@ export class Doll {
 		g.bindTexture(g.TEXTURE_2D, t)
 		g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
 		g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, image)
-		for (const [k, v] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, smooth ? g.LINEAR : g.NEAREST], [g.TEXTURE_MAG_FILTER, smooth ? g.LINEAR : g.NEAREST]]) g.texParameteri(g.TEXTURE_2D, k, v)
+		// large pictures on a small cape stay calm
+		const mips = smooth && !!g.texStorage2D
+		if (mips) g.generateMipmap(g.TEXTURE_2D)
+		for (const [k, v] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, mips ? g.LINEAR_MIPMAP_LINEAR : smooth ? g.LINEAR : g.NEAREST], [g.TEXTURE_MAG_FILTER, smooth ? g.LINEAR : g.NEAREST]]) g.texParameteri(g.TEXTURE_2D, k, v)
 	}
 	async skin(url, slim) {
 		const w = this.wantS = {}
@@ -176,14 +182,14 @@ export class Doll {
 		const i = await load(url)
 		if (want !== this['want' + name] || this.over) return
 		const c = document.createElement('canvas')
-		c.height = 256
-		c.width = Math.round(256 * ratio)
+		c.height = TALL
+		c.width = Math.round(TALL * ratio)
 		const x = c.getContext('2d'), W = i.naturalWidth, H = i.naturalHeight
 		x.imageSmoothingEnabled = !pixels
 		x.fillStyle = '#000'
-		x.fillRect(0, 0, c.width, 256)
-		if (crop && !crop.fit) x.drawImage(i, crop.x * W, crop.y * H, crop.width * W, crop.height * H, 0, 0, c.width, 256)
-		else { const k = (crop?.fit ? Math.min : Math.max)(c.width / W, 256 / H); x.drawImage(i, (c.width - W * k) / 2, (256 - H * k) / 2, W * k, H * k) }
+		x.fillRect(0, 0, c.width, TALL)
+		if (crop && !crop.fit) x.drawImage(i, crop.x * W, crop.y * H, crop.width * W, crop.height * H, 0, 0, c.width, TALL)
+		else { const k = (crop?.fit ? Math.min : Math.max)(c.width / W, TALL / H); x.drawImage(i, (c.width - W * k) / 2, (TALL - H * k) / 2, W * k, H * k) }
 		this.put(name, c, !pixels)
 		this.draw()
 	}
@@ -192,12 +198,12 @@ export class Doll {
 		if (this.over || !this.g) return
 		const c = this.live ||= document.createElement('canvas'), W = m.videoWidth || m.naturalWidth, H = m.videoHeight || m.naturalHeight
 		if (!W) return
-		c.height = 256
-		c.width = Math.round(256 * ratio)
+		c.height = TALL
+		c.width = Math.round(TALL * ratio)
 		const x = c.getContext('2d')
 		x.fillStyle = '#000'
-		x.fillRect(0, 0, c.width, 256)
-		if (crop.fit) { const k = Math.min(c.width / W, 256 / H); x.drawImage(m, (c.width - W * k) / 2, (256 - H * k) / 2, W * k, H * k) } else x.drawImage(m, crop.x * W, crop.y * H, crop.width * W, crop.height * H, 0, 0, c.width, 256)
+		x.fillRect(0, 0, c.width, TALL)
+		if (crop.fit) { const k = Math.min(c.width / W, TALL / H); x.drawImage(m, (c.width - W * k) / 2, (TALL - H * k) / 2, W * k, H * k) } else x.drawImage(m, crop.x * W, crop.y * H, crop.width * W, crop.height * H, 0, 0, c.width, TALL)
 		this.put(name, c, true)
 		this.draw()
 	}

@@ -108,8 +108,9 @@ async function themes(ctx) {
 				...linked || place === 'launcher' ? [row('Blur', 'Of the picture behind the launcher.', slider({ min: 0, max: 20, value: look.value('themeBlur'), unit: ' px', label: 'Blur', live: v => look.change({ themeBlur: v }) })), row('Darker', 'So that text is easy to read.', slider({ min: 0, max: 80, value: look.value('themeShade'), unit: '%', label: 'Darker', live: v => look.change({ themeShade: v }) }))] : [],
 				...linked || place === 'vanilla' ? [row('Music in vanilla', 'The sound of the theme takes the place of the menu music, in instances with the vanilla theme.', toggle(store.get('vanilla.music', true), v => { store.set({ 'vanilla.music': v }); return applyVanilla() }, { label: 'Music in vanilla' }))] : [],
 				...linked || place === 'launcher' ? [row('Pause in the background', 'Nothing plays while another window is in front.', toggle(store.get('themePause', true), v => store.set({ themePause: v }), { label: 'Pause in the background' }))] : [],
-				...place === 'vanilla' && !linked ? [] : [row('Sound', 'Videos with sound are heard.', toggle(flag('themeSound'), v => both('themeSound', v), { label: 'Sound' })),
-					row('Volume', null, slider({ min: 0, max: 100, value: linked || place === 'launcher' ? store.get('themeVolume', 50) : +(store.client('themeVolume') ?? 100), unit: '%', label: 'Volume', live: v => { if (linked || place === 'launcher') store.set({ themeVolume: v }) }, done: v => { if (linked || place === 'client') store.setClient({ themeVolume: String(v) }).catch(oops) } }))]))
+				// what the launcher plays has its speaker in the corner; only the client's own sound is set here
+				...linked || place !== 'client' ? [] : [row('Sound', 'Videos with sound are heard.', toggle(flag('themeSound'), v => both('themeSound', v), { label: 'Sound' })),
+					row('Volume', null, slider({ min: 0, max: 100, value: +(store.client('themeVolume') ?? 100), unit: '%', label: 'Volume', done: v => store.setClient({ themeVolume: String(v) }).catch(oops) }))]))
 	}
 	ctx.head('Themes', ['Cosmetics'])
 	ctx.on('library', draw)
@@ -193,26 +194,16 @@ async function wardrobe(ctx) {
 			kept.get(k + '+', '', false, () => adder('Add a ' + ONE[k], true, () => add(k))),
 		])
 		fill(more, h('p.dim', { style: { 'margin-top': '1em' } }, { capes: 'You and other players with the client see your cape.', shields: side === 'client' ? 'Your picture on your shield; the rim stays Minecraft’s.' : 'As a resource pack, in instances with “Vanilla theme and shield”.', skins: side === 'client' ? 'Worn in the client. Your account keeps its own skin.' : 'For your account, so that everybody sees it. Minecraft’s page opens, and the file is ready to be uploaded there.', wallpapers: 'The picture behind the phone in the client.' }[k]),
-			side === 'vanilla' && k === 'skins' && btn({ text: 'Use it on my account', icon: 'link', kind: 'accent', off: !item('skins') }, account), side === 'client' && apart())
+			side === 'vanilla' && k === 'skins' && btn({ text: 'Use it on my account', icon: 'link', kind: 'accent', off: !item('skins') }, account), side === 'client' && late())
 		const rowOf = (n, x) => h('div.kv', h('span', n), h('span.ell', x))
 		const name = k => item(k)?.name || { none: 'None', essential: 'Essential' }[worn(k)] || (k === 'shields' ? 'Minecraft’s' : k === 'skins' && me?.name || 'Account')
 		fill(figure, side === 'client' && rowOf('Cape', name('capes')), rowOf('Shield', name('shields')), rowOf('Skin', name('skins')), side === 'client' && rowOf('Wallpaper', item('wallpapers')?.name || 'The original'))
 	}
 	const update = () => { draw(); dress() }
-	/** Instances with the client that don't get what is picked here: it has to be said, or it looks broken. */
-	const apart = () => {
-		const l = store.instances.filter(i => i.client && !i.waiting && !i.missing && !(i.share?.client && i.share?.cosmetics))
-		if (!l.length) return null
-		const join = async i => {
-			// the first one brings its settings along; what is picked here stays picked
-			if (store.instances.some(x => x.share?.client && !x.waiting) || i.state === 'running') return go('instance', i.id, 'settings')
-			const picks = Object.fromEntries(Object.values(CLIENT_KEY).map(k => [k, store.client(k) ?? null]))
-			await call('inst_edit', { id: i.id, change: { share: { ...i.share, client: true, cosmetics: true }, savedFirst: false } })
-			await call('sync_now')
-			await store.setClient(picks)
-			toast(`${i.name} wears it from the next start`)
-		}
-		return h('div.rows', { style: { 'margin-top': '1em' } }, l.map(i => row('Not worn in ' + i.name, 'This instance does not share its client settings and wardrobe with the launcher.', btn({ text: 'Share them', icon: 'link' }, () => join(i)))))
+	/** A client from before it took changes while it runs: it has to be said, or it looks broken. */
+	const late = () => {
+		const l = store.instances.filter(i => i.client && i.state && i.state !== 'stopped' && !i.live)
+		return l.length ? h('p.dim', `${l.map(i => i.name).join(', ')} ${l.length > 1 ? 'are' : 'is'} running and will show it after a restart.`) : null
 	}
 	const add = k => k === 'skins' ? addSkin() : edit({ kind: k, done: id => put(k, id) })
 	const addSkin = async f => {
