@@ -1,74 +1,19 @@
 //! Mods that fit together. What each mod says about itself is checked the way the loader does it, before the game starts; when
 //! something doesn't fit, other versions from Modrinth are tried until everything does. A mod is only turned off when there is no
 //! version that fits. The same search brings all mods up to date without breaking them.
-use crate::{client, content, instances::Instance, modrinth::{self, Version}, needs::{self, Mod}, net, paths, task::{self, Task}, util};
+use crate::{client, content, fit::{check, Kind, Problem, World}, instances::Instance, modrinth::{self, Version}, needs::{self, Mod}, net, paths, task::{self, Task}, util};
 use anyhow::{anyhow, bail, Result};
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 /// How many versions of one mod are tried, and how many files are looked at in all.
 const TRIES: usize = 14;
 const FILES: usize = 160;
-
-pub struct World { mc: String, loader: String, loader_version: String }
-
-impl World {
-    fn of(i: &Instance) -> World { World { mc: i.mc.clone(), loader: i.loader.clone(), loader_version: i.loader_version.clone() } }
-    /// What is there besides mods: None when it is no such thing, Some("") when its version is not known here.
-    fn own(&self, id: &str) -> Option<&str> {
-        match id {
-            // snapshots count differently inside the game
-            "minecraft" => Some(if self.mc.split('.').all(|x| !x.is_empty() && x.bytes().all(|b| b.is_ascii_digit())) { &self.mc } else { "" }),
-            "fabricloader" | "fabric-loader" => Some(if self.loader == "fabric" { &self.loader_version } else { "" }),
-            "forge" | "neoforge" => Some(if self.loader == id { &self.loader_version } else { "" }),
-            "java" | "quilt_loader" | "quilted_loader" | "javafml" | "lowcodefml" | "mixinextras" | "mixin" => Some(""),
-            _ => None,
-        }
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Kind { Missing, Version, Never, Twice }
-
-#[derive(Clone, Debug)]
-struct Problem { kind: Kind, a: usize, b: Option<usize>, id: String, any: Vec<String>, have: String }
-
-fn check(on: &[(usize, &Mod)], w: &World) -> Vec<Problem> {
-    let mut out = vec![];
-    let on: Vec<_> = on.iter().filter(|x| !x.1.server && !x.1.id.is_empty()).collect();
-    for (n, (a, m)) in on.iter().enumerate() {
-        for (b, o) in &on[n + 1..] {
-            // the same version twice is no trouble for Fabric
-            if o.id == m.id && (m.maven || o.version != m.version) { out.push(Problem { kind: Kind::Twice, a: *a, b: Some(*b), id: m.id.clone(), any: vec![], have: o.version.clone() }) }
-        }
-        for d in &m.needs {
-            let p = |kind, b, have: &str| Problem { kind, a: *a, b, id: d.id.clone(), any: d.any.clone(), have: have.into() };
-            if let Some(v) = w.own(&d.id) {
-                if !v.is_empty() && !needs::fits(v, &d.any, m.maven) { out.push(p(Kind::Version, None, v)) }
-                continue;
-            }
-            if m.has(&d.id).is_some() { continue }
-            let roots: Vec<(usize, &str)> = on.iter().filter_map(|(i, o)| o.has(&d.id).map(|v| (*i, v))).collect();
-            if !roots.is_empty() {
-                if !roots.iter().any(|(_, v)| needs::fits(v, &d.any, m.maven)) { out.push(p(Kind::Version, Some(roots[0].0), roots[0].1)) }
-                continue;
-            }
-            let packed: Vec<(usize, &str)> = on.iter().flat_map(|(i, o)| o.packed(&d.id).map(move |v| (*i, v))).collect();
-            if packed.iter().any(|(_, v)| needs::fits(v, &d.any, m.maven)) { continue }
-            out.push(match packed.iter().find(|x| x.0 != *a) { Some((i, v)) => p(Kind::Version, Some(*i), v), None => p(Kind::Missing, None, "") });
-        }
-        for d in &m.never {
-            let p = |b, have: &str| Problem { kind: Kind::Never, a: *a, b, id: d.id.clone(), any: d.any.clone(), have: have.into() };
-            if let Some(v) = w.own(&d.id) { if !v.is_empty() && needs::fits(v, &d.any, m.maven) { out.push(p(None, v)) } continue }
-            for (i, o) in &on { if i != a { if let Some(v) = o.has(&d.id).filter(|v| needs::fits(v, &d.any, m.maven)) { out.push(p(Some(*i), v)) } } }
-        }
-    }
-    out
-}
 
 fn title(id: &str) -> String { match id { "minecraft" => "Minecraft", "fabricloader" | "fabric-loader" => "Fabric Loader", "fabric-api" | "fabric" => "Fabric API", "forge" => "Forge", "neoforge" => "NeoForge", x => x }.to_string() }
 
@@ -79,22 +24,36 @@ fn say(p: &Problem, name: &dyn Fn(usize) -> String) -> String {
         Kind::Missing => format!("{} needs {}{range}, which is missing", name(p.a), title(&p.id)),
         Kind::Version => format!("{} needs {what}{range}, but {} is there", name(p.a), p.have),
         Kind::Never => format!("{} does not work with {what} {}", name(p.a), p.have),
-        Kind::Twice => format!("{} is there twice", name(p.a)),
     }
 }
 
 // ---------- before the game starts ----------
 
 /// The mods of an instance with what they say: [(what the list says, what it needs)].
-fn mods(g: &Path, loader: &str) -> Result<Vec<(Value, Mod)>> {
+fn mods(g: &Path, loader: &str, mc: &str) -> Result<Vec<(Value, Mod)>> {
     let l = content::list(g, "mod", None)?;
     let out = l.into_iter().map(|v| {
         let p = g.join("mods").join(v["file"].as_str().unwrap_or(""));
-        let m = v["sha1"].as_str().and_then(|h| needs::of(&p, h, loader).ok()).unwrap_or_default();
+        let m = v["sha1"].as_str().and_then(|h| needs::of(&p, h, loader, mc).ok()).unwrap_or_default();
         (v, m)
     }).collect();
     needs::save();
     Ok(out)
+}
+
+fn world(i: &Instance) -> World { World { mc: i.mc.clone(), loader: i.loader.clone(), loader_version: i.loader_version.clone() } }
+
+/// The game got past the loader with exactly these mods: whatever they say about themselves, they fit.
+fn works(g: &Path) -> bool {
+    #[cfg(feature = "devtest")]
+    if std::env::var_os("COMPETENT_TEST_RAW").is_some() { return false }
+    let (log, d) = (g.join("logs").join("latest.log"), g.join("mods"));
+    let new = fs::read_dir(&d).into_iter().flatten().flatten().map(|e| util::mtime(&e.path())).chain([util::mtime(&d)]).max().unwrap_or(i64::MAX);
+    if util::mtime(&log) <= new { return false }
+    let mut b = vec![];
+    if fs::File::open(&log).and_then(|f| f.take(4 << 20).read_to_end(&mut b)).is_err() { return false }
+    let s = String::from_utf8_lossy(&b);
+    s.contains("Sound engine started") && !MISFIT.iter().any(|m| s.contains(m))
 }
 
 /// What the loader would complain about, in words. Nothing when it can't be told.
@@ -103,10 +62,11 @@ pub fn look(i: &Instance) -> Result<Vec<String>> {
     let g = i.folder()?;
     // somebody who writes their own rules knows better
     if g.join("config").join("fabric_loader_dependencies.json").is_file() { return Ok(vec![]) }
-    let l = mods(&g, &i.loader)?;
+    if works(&g) { return Ok(vec![]) }
+    let l = mods(&g, &i.loader, &i.mc)?;
     let on: Vec<(usize, &Mod)> = l.iter().enumerate().filter(|(_, x)| x.0["on"] == true).map(|(n, x)| (n, &x.1)).collect();
     let name = |n: usize| l[n].0["name"].as_str().unwrap_or("").to_string();
-    Ok(check(&on, &World::of(i)).iter().map(|p| say(p, &name)).collect())
+    Ok(check(&on, &world(i)).iter().map(|p| say(p, &name)).collect())
 }
 
 // ---------- after it failed ----------
@@ -168,14 +128,17 @@ struct Part {
 
 type State = Vec<Option<usize>>;
 
-struct Search<'a> { t: &'a Task, w: World, parts: Vec<Part>, at: State, files: usize, asked: HashMap<String, Option<usize>>, crashed: Vec<String>, off: HashSet<usize> }
+struct Search<'a> { t: &'a Task, w: World, parts: Vec<Part>, at: State, files: usize, asked: HashMap<String, Option<usize>>, crashed: Vec<String>, off: HashSet<usize>, fine: HashSet<(usize, String)> }
 
 fn jars() -> PathBuf { paths::cache().join("jars") }
 
 impl Search<'_> {
     fn check(&self, s: &State) -> Vec<Problem> {
         let on: Vec<(usize, &Mod)> = s.iter().enumerate().filter_map(|(i, c)| c.map(|c| (i, &self.parts[i].choices[c].info))).collect();
-        check(&on, &self.w)
+        let mut l = check(&on, &self.w);
+        // what the game started with is fine as long as both stay as they are
+        l.retain(|p| !(s.get(p.a) == Some(&Some(0)) && p.b.is_none_or(|b| s.get(b) == Some(&Some(0))) && self.fine.contains(&(p.a, p.id.clone()))));
+        l
     }
 
     /// As many of the new versions as go in without new trouble.
@@ -201,8 +164,8 @@ impl Search<'_> {
         if f.hashes.sha1.len() != 40 || !paths::plain(&f.hashes.sha1) { bail!("{} has no checksum", v.name) }
         self.files += 1;
         net::download(&task::silent(), &f.url, &to, &f.check(), (0.0, 0.0)).await?;
-        let (p, h, l) = (to.clone(), f.hashes.sha1.clone(), self.w.loader.clone());
-        let info = task::blocking(move || needs::of(&p, &h, &l)).await?;
+        let (p, h, l, mc) = (to.clone(), f.hashes.sha1.clone(), self.w.loader.clone(), self.w.mc.clone());
+        let info = task::blocking(move || needs::of(&p, &h, &l, &mc)).await?;
         Ok(Choice { info, version: Some(v), jar: Some(to) })
     }
 
@@ -290,14 +253,6 @@ impl Search<'_> {
             let all = self.check(&self.at);
             let Some(p) = all.first().cloned() else { return Ok(all) };
             let fixed = |s: &Self, i: usize| s.parts[i].keep;
-            if p.kind == Kind::Twice {
-                let (a, b) = (p.a, p.b.unwrap());
-                let v = |i: usize| self.parts[i].choices[self.at[i].unwrap()].info.version.clone();
-                let old = if fixed(self, b) || !fixed(self, a) && needs::maven_cmp(&v(a), &v(b)).is_lt() { a } else { b };
-                self.at[old] = None;
-                self.off.insert(old);
-                continue;
-            }
             let mut next: Option<State> = None;
             let mut beside: Option<State> = None;
             if p.kind == Kind::Missing {
@@ -368,8 +323,8 @@ pub async fn plan(t: &Task, i: &Instance, bad: &[String], update: bool) -> Resul
     if i.loader == "vanilla" { bail!("There are no mods in {}", i.name) }
     let g = i.folder()?;
     t.status("Looking at the mods");
-    let (g2, l2) = (g.clone(), i.loader.clone());
-    let list = task::blocking(move || mods(&g2, &l2)).await?;
+    let (g2, l2, mc2) = (g.clone(), i.loader.clone(), i.mc.clone());
+    let (list, works) = task::blocking(move || Ok((mods(&g2, &l2, &mc2)?, works(&g2)))).await?;
     let hashes: Vec<String> = list.iter().filter_map(|(v, _)| v["sha1"].as_str().map(str::to_string)).collect();
     let known = modrinth::identify(&hashes).await?;
     let mut parts = vec![];
@@ -385,7 +340,8 @@ pub async fn plan(t: &Task, i: &Instance, bad: &[String], update: bool) -> Resul
     }
     let mut crashed: Vec<String> = util::load_json(&crashed_file(&i.id)).unwrap_or_default();
     for p in &parts { if p.on && !p.keep && bad.iter().any(|b| p.choices[0].info.has(b).is_some()) { crashed.push(format!("{} {}", p.choices[0].info.id, p.choices[0].info.version)) } }
-    let mut s = Search { t, w: World::of(i), parts, at, files: 0, asked: HashMap::new(), crashed, off: HashSet::new() };
+    let mut s = Search { t, w: world(i), parts, at, files: 0, asked: HashMap::new(), crashed, off: HashSet::new(), fine: HashSet::new() };
+    if works && bad.is_empty() { s.fine = s.check(&s.at).into_iter().map(|p| (p.a, p.id)).collect() }
     if update {
         t.status("Looking for updates");
         let on: Vec<Value> = list.iter().map(|x| x.0.clone()).collect();
@@ -499,24 +455,6 @@ fn put(dir: &Path, changes: &[Change]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::needs::Need;
-    fn m(id: &str, v: &str, needs: &[(&str, &str)]) -> Mod { Mod { id: id.into(), name: id.into(), version: v.into(), needs: needs.iter().map(|(i, r)| Need { id: i.to_string(), any: vec![r.to_string()] }).collect(), ..Default::default() } }
-    #[test]
-    fn what_does_not_fit() {
-        let w = World { mc: "1.21.11".into(), loader: "fabric".into(), loader_version: "0.18.4".into() };
-        let mut api = m("fabric-api", "0.140.0+1.21.11", &[("minecraft", ">=1.21.11 <1.21.12"), ("java", ">=21")]);
-        api.inside.push(("fabric-rendering-v1".into(), "16.0.0".into()));
-        let kinds = |l: &[&Mod]| check(&l.iter().enumerate().map(|(i, m)| (i, *m)).collect::<Vec<_>>(), &w).iter().map(|p| p.kind).collect::<Vec<_>>();
-        let (sodium, iris) = (m("sodium", "0.8.1", &[("fabric-rendering-v1", ">=2"), ("fabricloader", ">=0.16")]), m("iris", "1.9", &[("sodium", "0.7.x")]));
-        assert!(kinds(&[&api, &sodium]).is_empty());
-        assert_eq!(kinds(&[&api, &sodium, &iris]), [Kind::Version]);
-        assert_eq!(kinds(&[&sodium]), [Kind::Missing]);
-        assert_eq!(kinds(&[&api, &sodium, &m("sodium", "0.7.0", &[])]), [Kind::Twice]);
-        assert_eq!(kinds(&[&m("x", "1", &[("minecraft", "1.21.10"), ("fabricloader", ">=0.19")])]), [Kind::Version, Kind::Version]);
-        let mut old = m("old", "1", &[]);
-        old.never.push(Need { id: "sodium".into(), any: vec![">=0.8".into()] });
-        assert_eq!(kinds(&[&api, &sodium, &old]), [Kind::Never]);
-    }
     #[test]
     fn who_is_blamed() {
         assert_eq!(blame("java.lang.RuntimeException: Could not execute entrypoint stage 'client' due to errors, provided by 'bad_mod' at 'a.b.C'!"), ["bad_mod"]);

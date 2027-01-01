@@ -145,7 +145,7 @@ while True:
             threading.Thread(target=run).start()
         else:
             z = zipfile.ZipFile(l); x = json.loads(z.read('modrinth.index.json')); d = x['dependencies']
-            i, g = add(x['name'], d['minecraft'], 'fabric' if 'fabric-loader' in d else 'vanilla', d.get('fabric-loader'), 'pack_installing'); time.sleep(1.5)
+            i, g = add(x['name'], d['minecraft'], *next(((l, d[k]) for k, l in (('fabric-loader', 'fabric'), ('forge', 'forge'), ('neoforge', 'neoforge'), ('quilt-loader', 'quilt')) if k in d), ('vanilla', None)), 'pack_installing'); time.sleep(1.5)
             list(pool.map(lambda f: put(g, f), x['files']))
             for n in z.namelist():
                 if n.startswith('overrides/') and not n.endswith('/'): w(f'{g}/{n[10:]}', z.read(n))

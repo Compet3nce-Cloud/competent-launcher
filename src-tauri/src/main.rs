@@ -10,6 +10,7 @@ mod instances;
 mod library;
 mod looks;
 mod media;
+mod fit;
 mod fix;
 mod modrinth;
 mod modrinth_app;

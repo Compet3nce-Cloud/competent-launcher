@@ -22,8 +22,8 @@ pub struct Mod {
     pub version: String,
     /// Other ids it stands for, each with its version.
     pub also: Vec<(String, String)>,
-    /// What is packed inside: used only where it is needed.
-    pub inside: Vec<(String, String)>,
+    /// What is packed inside, at any depth: used only where it is needed.
+    pub inside: Vec<Mod>,
     pub needs: Vec<Need>,
     pub never: Vec<Need>,
     /// Ranges are written as Maven does.
@@ -33,12 +33,13 @@ pub struct Mod {
 }
 
 impl Mod {
+    pub fn ids(&self) -> impl Iterator<Item = &str> { std::iter::once(self.id.as_str()).chain(self.also.iter().map(|a| a.0.as_str()).filter(|i| *i != self.id)) }
     /// The version under this id, when it is this mod.
     pub fn has(&self, id: &str) -> Option<&str> {
         if self.id == id { return Some(&self.version) }
         self.also.iter().find(|a| a.0 == id).map(|a| a.1.as_str())
     }
-    pub fn packed<'a>(&'a self, id: &'a str) -> impl Iterator<Item = &'a str> + 'a { self.inside.iter().filter(move |a| a.0 == id).map(|a| a.1.as_str()) }
+    pub fn packed<'a>(&'a self, id: &'a str) -> impl Iterator<Item = &'a str> + 'a { self.inside.iter().filter_map(move |m| m.has(id)) }
 }
 
 // ---------- reading jars ----------
@@ -47,18 +48,31 @@ static KNOWN: Mutex<Option<HashMap<String, Mod>>> = Mutex::new(None);
 
 fn file() -> std::path::PathBuf { paths::cache().join("needs.json") }
 
+/// Which of the descriptions in a jar counts.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Way { Fabric, Forge, Neo }
+fn way(loader: &str, mc: &str) -> Way {
+    match loader {
+        "forge" => Way::Forge,
+        // the first ones still read what is written for Forge
+        "neoforge" => if matches!(mc, "1.20.1" | "1.20.2" | "1.20.3" | "1.20.4") { Way::Forge } else { Way::Neo },
+        _ => Way::Fabric,
+    }
+}
+
 /// Of a jar, remembered by its checksum.
-pub fn of(p: &Path, sha1: &str, loader: &str) -> Result<Mod> {
-    let key = format!("{sha1}|{}", maven(loader));
+pub fn of(p: &Path, sha1: &str, loader: &str, mc: &str) -> Result<Mod> {
+    let way = way(loader, mc);
+    let key = format!("{sha1}|{way:?}");
     if let Some(m) = KNOWN.lock().unwrap().get_or_insert_with(|| util::load_json(&file()).unwrap_or_default()).get(&key) { return Ok(m.clone()) }
-    let m = read(&mut zip::ZipArchive::new(std::io::BufReader::new(fs::File::open(p)?))?, maven(loader), 0);
+    let m = read(&mut zip::ZipArchive::new(std::io::BufReader::new(fs::File::open(p)?))?, way, 0);
     KNOWN.lock().unwrap().as_mut().unwrap().insert(key, m.clone());
     Ok(m)
 }
 
 pub fn save() { if let Some(k) = KNOWN.lock().unwrap().as_ref() { let _ = util::write(&file(), serde_json::to_string(k).unwrap_or_default().as_bytes()); } }
 
-fn maven(loader: &str) -> bool { matches!(loader, "forge" | "neoforge") }
+pub fn maven(loader: &str) -> bool { matches!(loader, "forge" | "neoforge") }
 
 fn bytes<R: Read + Seek>(z: &mut zip::ZipArchive<R>, name: &str, most: u64) -> Option<Vec<u8>> {
     let f = z.by_name(name).ok()?;
@@ -69,16 +83,16 @@ fn bytes<R: Read + Seek>(z: &mut zip::ZipArchive<R>, name: &str, most: u64) -> O
 }
 fn text<R: Read + Seek>(z: &mut zip::ZipArchive<R>, name: &str) -> Option<String> { bytes(z, name, 1 << 20).map(|b| String::from_utf8_lossy(&b).trim_start_matches('\u{feff}').to_string()) }
 
-fn read<R: Read + Seek>(z: &mut zip::ZipArchive<R>, maven: bool, deep: u8) -> Mod {
-    let (mut m, jars) = if maven { forge(z) } else { fabric(z) };
+fn read<R: Read + Seek>(z: &mut zip::ZipArchive<R>, way: Way, deep: u8) -> Mod {
+    let (mut m, jars) = if way == Way::Fabric { fabric(z) } else { forge(z, way) };
     if deep < 3 {
         for j in jars {
             let Some(b) = bytes(z, j.trim_start_matches('/'), 64 << 20) else { continue };
             let Ok(mut y) = zip::ZipArchive::new(Cursor::new(b)) else { continue };
-            let n = read(&mut y, maven, deep + 1);
-            if !n.id.is_empty() { m.inside.push((n.id, n.version)) }
-            m.inside.extend(n.also);
-            m.inside.extend(n.inside);
+            let mut n = read(&mut y, way, deep + 1);
+            let more = std::mem::take(&mut n.inside);
+            if !n.id.is_empty() { m.inside.push(n) }
+            m.inside.extend(more);
         }
     }
     m
@@ -112,10 +126,17 @@ fn fabric<R: Read + Seek>(z: &mut zip::ZipArchive<R>) -> (Mod, Vec<String>) {
     (m, vec![])
 }
 
-fn forge<R: Read + Seek>(z: &mut zip::ZipArchive<R>) -> (Mod, Vec<String>) {
+fn forge<R: Read + Seek>(z: &mut zip::ZipArchive<R>, way: Way) -> (Mod, Vec<String>) {
     let mut m = Mod { maven: true, ..Default::default() };
-    let jars = text(z, "META-INF/jarjar/metadata.json").and_then(|s| content::loose(&s)).map(|j| j["jars"].as_array().into_iter().flatten().filter_map(|x| x["path"].as_str().map(str::to_string)).collect()).unwrap_or_default();
-    let Some(t) = text(z, "META-INF/neoforge.mods.toml").or_else(|| text(z, "META-INF/mods.toml")).and_then(|s| s.parse::<toml::Table>().ok()) else { return (m, jars) };
+    let jars = text(z, "META-INF/jarjar/metadata.json").and_then(|s| content::loose(&s)).map(|j| j["jars"].as_array().into_iter().flatten().filter_map(|x| x["path"].as_str().map(str::to_string)).collect())
+        // some bring a loader of their own, which finds them without a list
+        .unwrap_or_else(|| z.file_names().filter(|n| n.starts_with("META-INF/jarjar/") && n.ends_with(".jar")).map(str::to_string).collect());
+    let neo = if way == Way::Neo { text(z, "META-INF/neoforge.mods.toml") } else { None };
+    let Some(t) = neo.or_else(|| text(z, "META-INF/mods.toml")).and_then(|s| s.parse::<toml::Table>().ok()) else {
+        // a mod for Fabric, which Sinytra Connector can run: that it is there is all that counts
+        if let Some(j) = text(z, "fabric.mod.json").and_then(|s| content::loose(&s)) { m.id = j["id"].as_str().unwrap_or("").into(); m.name = j["name"].as_str().unwrap_or(&m.id).into() }
+        return (m, jars);
+    };
     let mut own = None;
     let mut version = |v: &str| -> String {
         if !v.contains("${") { return v.to_string() }
@@ -143,7 +164,8 @@ fn forge<R: Read + Seek>(z: &mut zip::ZipArchive<R>) -> (Mod, Vec<String>) {
 // ---------- versions ----------
 
 pub fn fits(version: &str, any: &[String], maven: bool) -> bool {
-    any.is_empty() || any.iter().any(|r| if maven { maven_fits(version, r) } else { r.split_whitespace().all(|t| fabric_fits(version, t)) })
+    // a version that is not known can't be held against it
+    version.is_empty() || any.is_empty() || any.iter().any(|r| if maven { maven_fits(version, r) } else { r.split_whitespace().all(|t| fabric_fits(version, t)) })
 }
 
 /// 1.2.3-beta.1+build: its numbers (None for an x), and what comes after the "-".
@@ -188,32 +210,64 @@ fn fabric_fits(v: &str, term: &str) -> bool {
     }
 }
 
-/// Like Maven's ComparableVersion, as far as mods go: numbers, then words, of which some come before a release.
-pub fn maven_cmp(a: &str, b: &str) -> Ordering {
-    fn split(s: &str) -> Vec<String> {
-        let mut out: Vec<String> = vec![];
-        let mut kind = 0;
-        for c in s.to_lowercase().chars() {
-            let k = if c.is_ascii_digit() { 1 } else if matches!(c, '.' | '-' | '_' | '+') { 0 } else { 2 };
-            if k != 0 { if k == kind { out.last_mut().unwrap().push(c) } else { out.push(c.into()) } }
-            kind = k;
+/// A version as Maven's ComparableVersion takes it apart: what comes after a "-", and a change between digits and letters, is one step deeper.
+enum Item { Num(u64), Word(String), List(Vec<Item>) }
+
+impl Item {
+    fn word(s: &str, digit: bool) -> Item {
+        Item::Word(match s { "a" if digit => "alpha", "b" if digit => "beta", "m" if digit => "milestone", "ga" | "final" | "release" => "", "cr" => "rc", x => x }.into())
+    }
+    fn of(s: &str) -> Item { s.parse().map(Item::Num).unwrap_or_else(|_| if s.bytes().all(|b| b.is_ascii_digit()) { Item::Num(u64::MAX) } else { Item::word(s, false) }) }
+    fn nothing(&self) -> bool { match self { Item::Num(n) => *n == 0, Item::Word(s) => s.is_empty(), Item::List(l) => l.is_empty() } }
+    fn rank(s: &str) -> (usize, &str) { ["alpha", "beta", "milestone", "rc", "snapshot", "", "sp"].iter().position(|q| *q == s).map(|i| (i, "")).unwrap_or((7, s)) }
+    fn cmp(&self, o: Option<&Item>) -> Ordering {
+        use Item::*;
+        match (self, o) {
+            (Num(a), None) => a.cmp(&0),
+            (Num(a), Some(Num(b))) => a.cmp(b),
+            (Num(_), _) => Ordering::Greater,
+            (Word(a), None) => Item::rank(a).cmp(&Item::rank("")),
+            (Word(a), Some(Word(b))) => Item::rank(a).cmp(&Item::rank(b)),
+            (Word(_), _) => Ordering::Less,
+            (List(a), None) => a.iter().map(|x| x.cmp(None)).find(|o| o.is_ne()).unwrap_or(Ordering::Equal),
+            (List(_), Some(Num(_))) => Ordering::Less,
+            (List(_), Some(Word(_))) => Ordering::Greater,
+            (List(a), Some(List(b))) => (0..a.len().max(b.len())).map(|i| match (a.get(i), b.get(i)) { (Some(x), y) => x.cmp(y), (None, Some(y)) => y.cmp(None).reverse(), _ => Ordering::Equal }).find(|o| o.is_ne()).unwrap_or(Ordering::Equal),
         }
-        out
     }
-    // (kind, number): words that come before, nothing at all or 0, other words, numbers
-    let rank = |s: Option<&String>| -> (u8, u64) {
-        let Some(s) = s else { return (1, 0) };
-        if let Ok(n) = s.parse::<u64>() { return if n == 0 { (1, 0) } else { (3, n) } }
-        match s.as_str() { "alpha" | "a" => (0, 1), "beta" | "b" => (0, 2), "milestone" | "m" => (0, 3), "pre" => (0, 4), "rc" | "cr" => (0, 5), "snapshot" => (0, 6), "ga" | "final" | "release" => (1, 0), _ => (2, 0) }
-    };
-    let (a, b) = (split(a), split(b));
-    for i in 0..a.len().max(b.len()) {
-        let (x, y) = (rank(a.get(i)), rank(b.get(i)));
-        let o = x.cmp(&y).then_with(|| if x.0 == 2 { a[i].cmp(&b[i]) } else { Ordering::Equal });
-        if o.is_ne() { return o }
-    }
-    Ordering::Equal
 }
+
+fn maven_items(v: &str) -> Item {
+    // the lists that are open, the innermost last
+    fn close(mut open: Vec<Vec<Item>>) -> Item {
+        loop {
+            let mut l = open.pop().unwrap();
+            let mut i = l.len();
+            while i > 0 { i -= 1; if l[i].nothing() { l.remove(i); } else if !matches!(l[i], Item::List(_)) { break } }
+            match open.last_mut() { Some(o) => o.push(Item::List(l)), None => return Item::List(l) }
+        }
+    }
+    let v = v.trim().to_lowercase();
+    let (mut open, mut part) = (vec![vec![]], String::new());
+    for c in v.chars() {
+        if c == '.' || c == '-' {
+            open.last_mut().unwrap().push(if part.is_empty() { Item::Num(0) } else { Item::of(&part) });
+            part.clear();
+            if c == '-' { open.push(vec![]) }
+            continue;
+        }
+        if let Some(l) = part.chars().last().filter(|l| l.is_ascii_digit() != c.is_ascii_digit()) {
+            open.last_mut().unwrap().push(if l.is_ascii_digit() { Item::of(&part) } else { Item::word(&part, true) });
+            part.clear();
+            open.push(vec![]);
+        }
+        part.push(c);
+    }
+    if !part.is_empty() { open.last_mut().unwrap().push(Item::of(&part)) }
+    close(open)
+}
+
+pub fn maven_cmp(a: &str, b: &str) -> Ordering { maven_items(a).cmp(Some(&maven_items(b))) }
 
 fn maven_fits(v: &str, r: &str) -> bool {
     let mut rest = r.trim();
@@ -252,6 +306,7 @@ mod tests {
         for (v, r, want) in [
             ("1.21.1", "[1.21,1.22)", true), ("1.22", "[1.21,1.22)", false), ("21.1.90", "[21.1.0,)", true), ("21.1.90-beta", "[21.1.90,)", false), ("6.0.4", "[6.0.5,)", false), ("1.0", "2.0", true), ("1.0", "[1.0]", true),
             ("3.1", "(,2.0),[3.0,)", true), ("2.5", "(,2.0),[3.0,)", false), ("1.20.1-0.5.1.f", "[1.20.1-0.5.1.e,)", true), ("47.10", "[47.9,)", true),
+            ("1.20.1-1.3.2", "[1.20-1.2,)", true), ("1.0.0", "[1,1.0]", true), ("1.0-rc1", "[1.0,)", false), ("1.0-rc2", "[1.0-rc1,)", true), ("2.0-alpha", "[2.0-beta,)", false), ("4.3.2145", "[4.3,)", true), ("0.5.1+1.20", "[0.5.1,)", true), ("1.21.1", "[1.21,1.21.1)", false),
         ] { assert_eq!(fits(v, &[r.to_string()], true), want, "{v} {r}") }
     }
 }
