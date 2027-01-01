@@ -5,7 +5,7 @@ import { player, drop } from './film.js'
 const VS = `attribute vec3 p; attribute vec2 t; attribute vec3 n; uniform mat4 m; uniform mat4 v; varying vec2 uv; varying float l;
 void main() { gl_Position = v * m * vec4(p, 1.); uv = t; vec3 w = mat3(m) * n; l = .62 + .38 * max(0., dot(normalize(w), normalize(vec3(.35, .8, .75)))); }`
 const FS = `precision mediump float; uniform sampler2D s; uniform float cut; varying vec2 uv; varying float l;
-void main() { vec4 c = texture2D(s, uv); if (c.a < cut) discard; gl_FragColor = vec4(c.rgb * l, 1.); }`
+void main() { vec4 c = texture2D(s, uv); if (c.a < cut) discard; gl_FragColor = vec4(c.rgb * l * c.a, c.a); }`
 
 // ---------- small matrices, by column ----------
 const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return o }
@@ -24,7 +24,9 @@ function box(x, y, z, w, hh, d, uv) {
 	quad([X[0], Y[1], Z[0]], [X[0], Y[1], Z[1]], [X[0], Y[0], Z[0]], [X[0], Y[0], Z[1]], uv.right, [-1, 0, 0])
 	quad([X[1], Y[1], Z[1]], [X[1], Y[1], Z[0]], [X[1], Y[0], Z[1]], [X[1], Y[0], Z[0]], uv.left, [1, 0, 0])
 	quad([X[0], Y[1], Z[0]], [X[1], Y[1], Z[0]], [X[0], Y[1], Z[1]], [X[1], Y[1], Z[1]], uv.top, [0, 1, 0])
-	quad([X[0], Y[0], Z[0]], [X[1], Y[0], Z[0]], [X[0], Y[0], Z[1]], [X[1], Y[0], Z[1]], uv.bottom, [0, -1, 0])
+	// seen from below, so its corners go the other way round
+	const [u0, v0, u1, v1] = uv.bottom
+	quad([X[1], Y[0], Z[0]], [X[0], Y[0], Z[0]], [X[1], Y[0], Z[1]], [X[0], Y[0], Z[1]], [u1, v0, u0, v1], [0, -1, 0])
 	return o
 }
 /** Where the sides of a box of a skin are in its picture. */
@@ -36,7 +38,7 @@ function unfold(u, v, w, hh, d) {
 
 const load = url => new Promise((yes, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => yes(i); i.onerror = () => no(new Error('The picture can\'t be read')); i.src = url })
 
-/** Any skin as 64 x 64: old ones have no left arm and leg of their own. */
+/** Any skin as 64 x 64, as the game reads it: old ones have no left arm and leg of their own, and the body itself is never see-through. */
 function skin64(i) {
 	const c = document.createElement('canvas')
 	c.width = c.height = 64
@@ -50,9 +52,21 @@ function skin64(i) {
 			g.drawImage(i, x, y, w, hh, 0, 0, w, hh)
 			g.restore()
 		}
+		// an old skin whose second layer is one solid block has none
+		const o = g.getImageData(32, 0, 32, 32).data
+		let holes = false
+		for (let k = 3; k < o.length; k += 4) if (o[k] < 128) { holes = true; break }
+		if (!holes) g.clearRect(32, 0, 32, 32)
+	}
+	for (const [x, y, w, hh] of [[0, 0, 32, 16], [0, 16, 64, 16], [16, 48, 32, 16]]) {
+		const d = g.getImageData(x, y, w, hh)
+		for (let k = 3; k < d.data.length; k += 4) d.data[k] = 255
+		g.putImageData(d, x, y)
 	}
 	return c
 }
+/** The body of a skin part is its first box, the second layer the one after it. */
+const BOX = 36
 
 export class Doll {
 	constructor(canvas, { still = false } = {}) {
@@ -191,16 +205,25 @@ export class Doll {
 		g.uniform1i(this.at.s, 0)
 		const held = !!this.tex.shield, b = Math.sin(t * 1.7)
 		const pose = { head: turnX(Math.sin(t * .9) * .035), right: mul(turnZ(-.05 - b * .02), turnX(b * .045)), left: held ? turnX(-.55 + b * .015) : mul(turnZ(.05 + b * .02), turnX(-b * .045)), cape: turnX(.11 + (b + 1) * .022) }
-		for (const [n, [m, , tex = 'skin', buf, count]] of Object.entries(this.parts)) {
-			if (tex === 'rim' ? !held : !this.tex[tex]) continue
+		const part = (n, from, count) => {
+			const [m, , tex = 'skin', buf] = this.parts[n]
+			if (tex === 'rim' ? !held : !this.tex[tex]) return
 			if (tex === 'rim' && !this.tex.rim) { const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d'); x.fillStyle = '#6E5A3C'; x.fillRect(0, 0, 1, 1); this.put('rim', c) }
 			g.bindTexture(g.TEXTURE_2D, this.tex[tex])
-			g.uniform1f(this.at.cut, tex === 'skin' ? .5 : 0)
+			g.uniform1f(this.at.cut, from ? .1 : 0)
 			g.uniformMatrix4fv(this.at.m, false, pose[n] ? mul(m, pose[n]) : m)
 			g.bindBuffer(g.ARRAY_BUFFER, buf)
-			for (const [a, size, from] of [['p', 3, 0], ['t', 2, 12], ['n', 3, 20]]) { const i = g.getAttribLocation(this.p, a); g.enableVertexAttribArray(i); g.vertexAttribPointer(i, size, g.FLOAT, false, 32, from) }
-			g.drawArrays(g.TRIANGLES, 0, count)
+			for (const [a, size, at] of [['p', 3, 0], ['t', 2, 12], ['n', 3, 20]]) { const i = g.getAttribLocation(this.p, a); g.enableVertexAttribArray(i); g.vertexAttribPointer(i, size, g.FLOAT, false, 32, at) }
+			g.drawArrays(g.TRIANGLES, from, count)
 		}
+		// everything solid first, then the second layer as in the game: it can be half see-through, and its inside shows through its gaps
+		g.disable(g.BLEND)
+		g.cullFace(g.BACK)
+		for (const [n, p] of Object.entries(this.parts)) part(n, 0, p[2] ? p[4] : BOX)
+		g.enable(g.BLEND)
+		g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA)
+		const far = n => { const m = mul(cam, this.parts[n][0]), y = { head: 4, body: 0 }[n] ?? -5; return m[7] * y + m[15] }
+		for (const n of Object.keys(this.parts).filter(n => !this.parts[n][2]).sort((a, b) => far(b) - far(a))) for (const side of [g.FRONT, g.BACK]) { g.cullFace(side); part(n, BOX, BOX) }
 	}
 }
 

@@ -1,6 +1,6 @@
 [package]
 name = "competent-launcher"
-version = "0.13.1"
+version = "0.13.11"
 edition = "2021"
 description = "Competent Launcher"
 

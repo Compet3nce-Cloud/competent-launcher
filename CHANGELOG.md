@@ -2,6 +2,11 @@
 
 A big update raises the second number, a small one the third.
 
+## 0.13.11 - 2027-01-01
+- The figure shows the second layer of a skin as the game does: half see-through pixels let the skin under them through, and the inside of the layer shows through its gaps.
+- The undersides of the head, arms, legs and body are there again. Before, you could look through them from below.
+- Small pictures of skins no longer have see-through spots.
+
 ## 0.13.1 - 2027-01-01
 - 12 new layouts, each with its own start page: Bento, Cover flow, Inventory, Launch pad, Lobby, Mini, Orbit, Shelf, Split, Stage, Tabs and Workbench. They are in Settings > Customization > Layout.
 - Lobby is the standard: your figure with its skin, cape and shield, and a big Play button.
