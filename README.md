@@ -17,7 +17,7 @@ The client alone: [for 26.2](https://github.com/Compet3nce-Cloud/competent-clien
 - **Mods that fit together**: one button brings all mods of an instance up to date, and when mods keep the game from starting, the launcher finds the versions that work together.
 - **Saved settings**: mod configs, the client's settings and Minecraft's own options go along into every instance you want.
 - **Wardrobe and themes** for the client, for the launcher and for Minecraft without the client.
-- **Customization**: buttons, colours, layout, looks, motion, sounds, switches, text and window, with the editors of the client for colours, fonts, pictures and videos.
+- **Customization**: every type of button, cards, layout and navigation, looks, menus and messages, motion, mouse pointer, sounds, switches, symbols, text and window, with the editors of the client for colours, fonts, pictures and videos. Looks can be given to friends as a line of text.
 
 ## Updates
 The launcher updates itself. It looks here for a new version when it starts, downloads it, installs it and comes back by itself. While a game runs it waits until you close the launcher. **Settings > General > Updates** turns this off.

@@ -10,7 +10,7 @@ A big update raises the second number, a small one the third.
 - New pages: Menus and messages, Mouse pointer (sword, pickaxe and more) and Symbols.
 - Cards and fields: shadow, labels, space, height, corners of pictures. Text and size: thickness, spacing, shadow, height of lines, designs for headings.
 - Switches and sliders: size, 6 designs and 5 knobs for sliders, width of the scrollbar. Window: patterns, an edge, space around.
-- Motion and sounds: how pages and menus open, rest in the background, 8 new sounds, pitch, and sounds for messages, pages and starting a game.
+- Motion and sounds: how pages and menus open, rest in the background, 7 new sounds, pitch, and sounds for messages, pages and starting a game.
 - Looks: 8 new ones, Surprise me for a random one, and a code to give your look to a friend.
 
 ## 1.15.12 - 2027-01-01
