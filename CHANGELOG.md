@@ -2,7 +2,7 @@
 
 A big update raises the second number, a small one the third.
 
-## Next (not named yet)
+## 0.11.0 - 2027-01-01
 - Discover is gone from the navigation. Mods, packs and shaders are added in the instance they are for.
 - Starting an instance no longer shows the Modrinth App: it works in the background and ends after the game.
 - The wardrobe shows the skin and cape of your account.
