@@ -14,7 +14,12 @@ pub fn open(app: &AppHandle, focus: bool) {
         if focus { let _ = w.set_focus(); }
         return;
     }
-    let (w, h) = (settings::number("window.w", 1180.0), settings::number("window.h", 740.0));
+    let (w, h) = (settings::number("window.w", 1180.0), settings::number("window.h", 800.0));
+    // never higher or wider than the screen, as on small laptops
+    let (w, h) = match app.primary_monitor() {
+        Ok(Some(m)) => { let s = m.size().to_logical::<f64>(m.scale_factor()); (w.min(s.width - 40.0), h.min(s.height - 80.0)) }
+        _ => (w, h),
+    };
     let mut b = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("Competent Launcher").inner_size(w.clamp(900.0, 8000.0), h.clamp(560.0, 5000.0)).min_inner_size(900.0, 560.0)
         .decorations(false).center().visible(false).focused(focus)

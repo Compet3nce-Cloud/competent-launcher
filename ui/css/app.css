@@ -84,7 +84,9 @@ html[data-light] .logo img { filter: invert(1) hue-rotate(180deg) }
 #side .find:hover { color: var(--text) }
 #nav { flex: 1; min-height: 0; overflow: hidden auto; display: flex; flex-direction: column; gap: 1px }
 #nav::-webkit-scrollbar { width: 5px }
-#nav button { display: flex; align-items: center; gap: .55em; padding: .38em .6em; color: var(--dim); text-align: left; width: 100%; border-radius: var(--r-selected); position: relative; flex: none }
+#nav button { display: flex; align-items: center; gap: .55em; padding: .33em .6em; color: var(--dim); text-align: left; width: 100%; border-radius: var(--r-selected); position: relative; flex: none }
+/* more below: it fades out instead of being cut */
+html:not([data-layout]) #nav, html:is([data-layout=sidebar], [data-layout=islands]) #nav { mask-image: linear-gradient(#000 calc(100% - 1.3em), transparent); padding-bottom: 1.1em }
 #nav button:hover { color: var(--text) }
 #nav button.on { color: var(--text) }
 #nav button.top svg { display: none }
