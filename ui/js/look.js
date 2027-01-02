@@ -57,13 +57,16 @@ export const NUMBERS = { 'motion.strength': [30, 250, 100, '%'], animSpeed: [30,
 // ---------- values ----------
 
 export const all = () => get('look', {})
+let tried
+/** Shows a value without keeping it, while the mouse is on it in a list. Nothing: back to what is picked. */
+export function peek(c) { if (!c && !tried) return; tried = c; apply() }
 /** What the client has for something that looks and moves the same in both, as long as nothing else is picked here. */
 const TOGETHER = ['menuButtonShape', 'menuButtonStyle', 'menuSwitches', 'style.switchShape', 'style.switchDetail', 'animations', 'animSpeed', 'motion.hover', 'motion.press', 'motion.idle', 'motion.switch', 'motion.strength']
 export const together = () => get('likeClient', true)
 function ofClient(k) { return together() && TOGETHER.includes(k) ? read(k, store.info.client?.[k]) : undefined }
 export const fromTheClient = k => !(k in all()) && ofClient(k) !== undefined && ofClient(k) !== original(k)
 export function value(k) {
-	let v = all()[k]
+	let v = tried && k in tried ? tried[k] : all()[k]
 	if (k === 'font') return typeof v !== 'string' ? 'pixel' : v === 'system' ? 'device:Segoe UI' : v.startsWith('device:') || FONTS.some(f => f[0] === v) ? v : 'pixel'
 	// (a choice that is not there any more, as an old layout, counts as none)
 	if (v !== undefined && !(CHOICES[k] && !CHOICES[k][1].some(x => x[0] === v))) return v
@@ -83,6 +86,7 @@ export function original(k) {
 	return k === 'animations' ? true : undefined
 }
 export function change(c, quiet) {
+	tried = null
 	const l = { ...all() }
 	for (const [k, v] of Object.entries(c)) { if (v === null) delete l[k]; else l[k] = v }
 	// back at the standard: it does not have to be kept

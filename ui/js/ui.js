@@ -157,7 +157,7 @@ export function choose(list, value, f, o = {}) {
 	open.addEventListener('click', async ev => {
 		ev.stopPropagation()
 		const l = typeof list === 'function' ? await list() : list
-		menu(e, l.map(([v, t, small, off]) => ({ text: t, small, on: v === value, off, do: () => to(v, l) })), { find: l.length > 12 })
+		menu(e, l.map(([v, t, small, off]) => ({ text: t, small, on: v === value, off, do: () => to(v, l), peek: o.peek && (() => { if (e.isConnected) o.peek(v) }) })), { find: l.length > 12, end: o.peek && (() => o.peek()) })
 	})
 	open.addEventListener('keydown', ev => { const d = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]; if (d && steps) { ev.preventDefault(); step(d) } })
 	e.set = (v, l) => { value = v; if (l) list = l; show(list) }
@@ -197,7 +197,7 @@ export const picture = (path, time, ic = 'box', pix) => h('div.pic', { class: pa
 const layers = () => document.getElementById('layers')
 let openMenu
 
-export function closeMenu() { if (openMenu) ghost(openMenu); openMenu = null }
+export function closeMenu() { const m = openMenu; openMenu = null; if (m) { ghost(m); m.end?.() } }
 /** Takes something away that is above the page: it fades for a moment, and nothing can be clicked on it any more. */
 export function ghost(e) {
 	if (!e.isConnected) return
@@ -207,18 +207,19 @@ export function ghost(e) {
 	setTimeout(() => e.remove(), 130 * motion.time())
 }
 
-/** items: {text, icon, small, on, off, danger, do} or null for a line. at: an element, or a mouse event. */
+/** items: {text, icon, small, on, off, danger, do, peek} or null for a line. at: an element, or a mouse event. peek(true) is called while a line is under the mouse or has the keyboard, and o.end() when none is or the menu closes. */
 export function menu(at, items, o = {}) {
 	closeMenu()
 	const e = h('div.menu', { role: 'menu' })
-	const list = h('div')
+	e.end = o.end
+	const list = h('div', { onpointerleave: o.end })
 	const shown = []
 	const draw = word => {
 		shown.length = 0
 		fill(list, items.map(x => {
 			if (!x) return word ? null : h('hr')
 			if (word && !x.text.toLowerCase().includes(word)) return null
-			const b = h('button', { type: 'button', role: 'menuitem', class: (x.on ? 'on ' : '') + (x.danger ? 'danger' : ''), disabled: !!x.off, hint: typeof x.off === 'string' ? x.off : null, onclick: async () => { closeMenu(); try { await x.do?.() } catch (err) { oops(err) } } }, x.icon && icon(x.icon), x.text, x.small && h('small', x.small))
+			const b = h('button', { type: 'button', role: 'menuitem', class: (x.on ? 'on ' : '') + (x.danger ? 'danger' : ''), disabled: !!x.off, hint: typeof x.off === 'string' ? x.off : null, onpointerenter: x.off ? null : x.peek, onfocus: x.off ? null : x.peek, onclick: async () => { closeMenu(); try { await x.do?.() } catch (err) { oops(err) } } }, x.icon && icon(x.icon), x.text, x.small && h('small', x.small))
 			if (!x.off) shown.push(b)
 			return b
 		}))

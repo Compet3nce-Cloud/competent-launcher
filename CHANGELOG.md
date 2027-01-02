@@ -2,6 +2,15 @@
 
 A big update raises the second number, a small one the third.
 
+## 1.19.13 - 2027-01-02
+- Looks starts with a small launcher to click on: click a button, a card, the text or the navigation in it, and its settings open.
+- Accent colour, corners, font and size of everything are together on Looks > Basics.
+- Every page under Customization has tabs instead of one long list.
+- Lists show what you point at: rest the mouse on a style and the launcher looks like that, until you click it or go away.
+- Choices with only two or three options are all visible, to be picked with one click.
+- Settings that do nothing yet are grey and say what they need. Some have clearer names.
+- The symbol on the taskbar, the desktop and in the start menu has round corners now: Windows kept showing the old one.
+
 ## 1.18.13 - 2027-01-02
 - Every kind of button reacts: it comes closer under the mouse, sinks when it is pressed and springs back when it is let go, with a soft light from where you clicked. Also cards, tiles, switches, sliders, symbols, colours, menus and the buttons of the window.
 - Buttons react to each other: those beside the one under the mouse make room, and in the navigation, tabs, menus and the settings list a light glides from one to the next.

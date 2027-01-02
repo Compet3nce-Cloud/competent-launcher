@@ -21,6 +21,8 @@ mod net;
 mod paths;
 mod props;
 mod settings;
+#[cfg(windows)]
+mod shortcuts;
 mod spotify;
 #[cfg(feature = "devtest")]
 mod standin;
@@ -536,6 +538,8 @@ fn main() {
                 instances::resume();
                 sync::all();
             });
+            #[cfg(all(windows, not(feature = "devtest")))]
+            shortcuts::symbol();
             update::start();
             window::leave_when_done();
             #[cfg(feature = "devtest")]
