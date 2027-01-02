@@ -2,6 +2,7 @@
 #   .\test.ps1 1   everything, with a made-up Modrinth folder in this folder; the real Modrinth App is never started
 #   .\test.ps1 2   only reads the real Modrinth App's list; checks that nothing in its instances changed
 #   .\test.ps1 12  every layout with the real list, as 2: it only reads
+#   .\test.ps1 13  the Spotify overlay with the real Spotify, which it only reads; the made-up folder as 1
 #   .\test.ps1 14  settings, fonts and the editors with a real video, as 2: it only reads
 #   .\test.ps1 15  a theme in 4K and the wardrobe, with the made-up folder as 1: what is picked has to get into its instance
 #   .\test.ps1 3   the setup: silent install, update, uninstall

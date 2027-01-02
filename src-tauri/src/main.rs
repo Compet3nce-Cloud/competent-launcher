@@ -21,6 +21,7 @@ mod net;
 mod paths;
 mod props;
 mod settings;
+mod spotify;
 #[cfg(feature = "devtest")]
 mod standin;
 mod sync;
@@ -134,6 +135,16 @@ async fn pick(app: AppHandle, kind: String, title: String, name: Option<String>,
     for f in &p { if f.is_file() { let _ = app.asset_protocol_scope().allow_file(f); } }
     Ok(json!(p))
 }
+
+// ---------- what plays in Spotify ----------
+
+/// {title, artist, album, playing, at, length, prev, next, seek}, with cover and colour when asked for; null while Spotify is closed.
+#[tauri::command]
+async fn spotify_now(cover: bool) -> R { work(move || spotify::now(cover)).await }
+#[tauri::command]
+async fn spotify_do(what: String, at: Option<i64>) -> R<()> { work(move || spotify::press(&what, at)).await }
+#[tauri::command]
+fn spotify_open() -> R<()> { open::that_detached("spotify:").map_err(|_| "Spotify was not found on this computer".to_string()) }
 
 // ---------- instances ----------
 
@@ -501,7 +512,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| window::open(app, true)))
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
-            test_say, start_info, settings_patch, tasks, task_stop, window_ready, window_mini, window_max, window_cover, quit, update_look, update_install, open_url, open_folder, pick,
+            test_say, start_info, settings_patch, tasks, task_stop, window_ready, window_mini, window_max, window_cover, quit, spotify_now, spotify_do, spotify_open, update_look, update_install, open_url, open_folder, pick,
             inst_list, inst_create, inst_edit, inst_delete, inst_duplicate, inst_export, inst_play, inst_kill, inst_state, modrinth_show,
             client_versions, client_release, client_install, client_remove, client_get, client_set,
             content_list, content_toggle, content_remove, content_add, content_install, content_updates, content_projects, mods_check, mods_plan, mods_apply,

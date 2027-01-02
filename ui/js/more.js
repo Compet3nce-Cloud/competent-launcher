@@ -19,7 +19,6 @@ export const CHOICES = {
 	'own.pageMotion': ['rise', names('Drop', 'Fade', 'None', 'Rise', 'Slide', 'Turn', 'Zoom')],
 	'own.pageWidth': ['full', names('Full', 'Medium', 'Narrow')],
 	'own.pattern': ['none', names(['checks', 'Checks'], 'Diagonal', 'Dots', 'Glow', 'Grid', 'Lines', 'None')],
-	'own.pointer': ['system', names('Cross', 'Dot', 'Pickaxe', ['pixel', 'Pixel arrow'], 'Ring', 'Sword', ['system', 'Windows'])],
 	'own.sliderKnob': ['round', names('Bar', 'Diamond', 'None', 'Round', 'Square')],
 	'own.sliderLook': ['line', names('Blocks', 'Dots', 'Filled', 'Line', 'Thick', 'Wedge')],
 	'own.textShadow': ['none', names('Glow', ['hard', 'Minecraft'], 'None', 'Soft')],
@@ -33,7 +32,7 @@ export const NUMBERS = {
 	'own.cardGap': [0, 400, 100, '%'], 'own.cardShadow': [0, 30, 0, ' px'], 'own.dialogCorner': [0, 30, 10, ' px'], 'own.edgeWidth': [0, 6, 0, ' px'],
 	'own.fieldHeight': [80, 150, 100, '%'], 'own.headSize': [70, 180, 100, '%'], 'own.lineHeight': [100, 200, 135, '%'],
 	'own.menuOpacity': [40, 100, 100, '%'], 'own.menuRoom': [60, 250, 100, '%'], 'own.navSize': [80, 130, 100, '%'],
-	'own.patternStrength': [10, 200, 100, '%'], 'own.pictureCorner': [0, 40, 5, ' px'], 'own.pointerSize': [12, 64, 28, ' px'],
+	'own.patternStrength': [10, 200, 100, '%'], 'own.pictureCorner': [0, 40, 5, ' px'],
 	'own.rowHeight': [75, 170, 100, '%'], 'own.scrollbar': [0, 20, 10, ' px'], 'own.sliderWidth': [60, 170, 100, '%'], 'own.switchSize': [70, 150, 100, '%'],
 	'own.symbolSize': [70, 150, 100, '%'], 'own.symbolWeight': [50, 170, 100, '%'], 'own.textSpacing': [0, 20, 0, '%'], 'own.tileSize': [60, 200, 100, '%'],
 	'own.toastTime': [40, 400, 100, '%'], 'own.veil': [0, 95, 53, '%'], 'own.veilBlur': [0, 20, 0, ' px'], 'own.windowGap': [0, 24, 0, ' px'],
@@ -41,7 +40,7 @@ export const NUMBERS = {
 /** [name, colour or whose colour it is until another one is picked] */
 export const COLORS = {
 	'own.buttonText': ['Text of buttons', 'clientText'], 'own.edgeColor': ['Edge of the window', 'accent'], 'own.focusColor': ['Field in use', 'accent'], 'own.headColor': ['Headings', 'clientText'],
-	'own.hoverColor': ['Edge under the mouse', 'accent'], 'own.menuColor': ['Menus', '19191E'], 'own.pointerColor': ['Mouse pointer', 'FFFFFF'],
+	'own.hoverColor': ['Edge under the mouse', 'accent'], 'own.menuColor': ['Menus', '19191E'],
 	'own.selection': ['Marked text', 'accent'], 'own.sliderColor': ['Sliders', 'accent'], 'own.symbolColor': ['Symbols', 'style.dimText'],
 }
 export const FLAGS = { 'own.buttonIcons': true, 'own.cardEdge': false, 'own.logo': true, 'own.restAway': false, 'own.symbolFill': false, 'own.titleLine': true }
@@ -53,8 +52,7 @@ const SHAPES = [['same', 'As all buttons'], ...names('Arrow', 'Bubble', ['cut', 
 const STYLES = [['same', 'As it was made'], ...names('Bevel', 'Filled', 'Glass', 'Gradient', 'Neon', ['text', 'Only text'], 'Outline', 'Raised', 'Soft', 'Underline')]
 /** id: [name, what it is, where, {btn: is drawn on a face, on: where the chosen one is drawn, onText: the chosen one, back/text/on.../: whose colours they are, size: false when it is set elsewhere}]. A to Z. */
 export const KINDS = {
-	arrows: ['Back and forward', 'The arrows beside the title.', '#bar .arrows button', { back: 'style.panel', text: 'style.dimText' }],
-	seg: ['Choices and tabs', 'One of a few, side by side.', '.seg button', { on: ['.seg > .gl', '.seg:not(.glides) button.on'], onText: '.seg button.on', back: 'style.field', text: 'style.dimText', onBack: 'accent' }],
+	seg: ['Choices and tabs', 'One of a few, side by side.', '.seg button', { on: ['.seg > .gl', '.seg:not(.glides) button.on'], onText: '.seg button.on', back: 'style.field', text: 'style.dimText', onBack: 'style.selected' }],
 	danger: ['Delete', 'What takes something away.', '.btn.danger:not(.bare)', { btn: true, back: 'style.button', text: 'style.danger' }],
 	accent: ['Main buttons', 'Save, Create and the like.', '.btn.accent:not(.play)', { btn: true, back: 'accent', text: 'clientText' }],
 	menu: ['Menus', 'The lines of a menu.', '.menu button', { on: ['.menu button.on'], onText: '.menu button.on', back: 'own.menuColor', text: 'clientText', onBack: 'own.menuColor', onTextOf: 'accent' }],
@@ -117,7 +115,7 @@ export function kinds(value, standard, hex, paint, moving) {
 		// the chosen one
 		if (o.on) {
 			if (style || is('onBack') || line) {
-				const own = is('onBack') ? paint(k('onBack')) : undefined, [b, e] = style ? drawn(style, own || (id === 'seg' ? 'var(--accent-fill)' : 'var(--selected)'), is('onBack') ? '#' + hex(k('onBack')) : 'var(--accent)') : [own, []]
+				const own = is('onBack') ? paint(k('onBack')) : undefined, [b, e] = style ? drawn(style, own || 'var(--selected)', is('onBack') ? '#' + hex(k('onBack')) : 'var(--accent)') : [own, []]
 				put(o.on, b, [...edge, ...e].join(', ') || undefined)
 				// its button itself stays clear: the marker behind it is what shows
 				if (o.on[0].endsWith('.gl') && (style || colour || line)) rule(o.onText, { background: 'none', 'box-shadow': 'none' })
@@ -141,7 +139,7 @@ export function kinds(value, standard, hex, paint, moving) {
 }
 const lightOf = h => { const f = i => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }; return .2126 * f(0) + .7152 * f(2) + .0722 * f(4) }
 
-/** Belongs to a look that is saved or given to somebody: colours and shapes, not sizes, places, motion or the mouse. */
+/** Belongs to a look that is saved or given to somebody: colours and shapes, not sizes, places or motion. */
 const LOOK = new Set(['buttonShadow', 'buttonText', 'cardEdge', 'cardShadow', 'chips', 'dialogCorner', 'edgeColor', 'edgeWidth', 'focusColor', 'headColor', 'headings', 'hoverColor', 'hoverEdge', 'mark', 'menuColor', 'menuOpacity', 'pattern', 'patternStrength', 'pictureCorner', 'selection', 'sliderColor', 'sliderKnob', 'sliderLook', 'symbolColor', 'symbolFill', 'textShadow', 'winButtons'].map(k => 'own.' + k))
 export const inLook = k => LOOK.has(k) || KIND.has(k) && !k.endsWith('-size')
 
@@ -161,26 +159,4 @@ export function put(v, data, value, standard, hex, sharp) {
 	if (data.xhoveredge) v['--o-hoveredge'] = EDGE[data.xhoveredge]
 	if (data.xpagemotion) v['--o-pagemotion'] = data.xpagemotion === 'none' ? 'none' : 'go-' + data.xpagemotion
 	if (data.xmenumotion) v['--o-menumotion'] = data.xmenumotion === 'none' ? 'none' : 'go-' + data.xmenumotion
-	if (data.xpointer) v['--o-cursor'] = cursor(data.xpointer, value('own.pointerSize'), hex('own.pointerColor'))
-}
-
-// ---------- mouse pointers ----------
-
-/** Drawn on 16 x 16 dots: # is the edge, o the colour, d the colour darker, w wood. */
-const DOTS = {
-	pixel: ['#', '##', '#o#', '#oo#', '#ooo#', '#oooo#', '#ooooo#', '#oooooo#', '#ooooooo#', '#oooo####', '#oo#oo#', '#o##oo#', '##  #oo#', '#   #oo#', '     ##'],
-	sword: ['####', '#oo##', '#ooo##', '##ooo##', ' ##ooo##', '  ##ooo##', '   ##ooo##', '    ##ooo## ##', '     ##ooo##d#', '      ##ood#d#', '       ##dd##', '       #dd#w#', '        ###ww##', '         ##www#', '            #ww#', '             ###'],
-	pickaxe: ['  #####', ' #ooood##', '#########d##', '     ##www#d#', '      #ww##od#', '     #ww# #od#', '    #ww#   #od#', '   #ww#    #od#', '  #ww#     #od#', ' #ww#      #od#', '#ww#        ###', '###'],
-}
-const TIP = { pixel: [0, 0], sword: [0, 0], pickaxe: [1, 1], cross: [8, 8], dot: [8, 8], ring: [8, 8] }
-/** A picture of it, and the value for css. */
-export const pointer = (kind, size, hex = 'FFFFFF') => `data:image/svg+xml,${encodeURIComponent(drawing(kind, size, hex))}`
-const cursor = (kind, size, hex) => `url("${pointer(kind, size, hex)}") ${TIP[kind].map(t => Math.round(t / 16 * size)).join(' ')}, default`
-function drawing(kind, size, hex) {
-	const c = '#' + hex, dark = '#' + [0, 2, 4].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * .62).toString(16).padStart(2, '0')).join('')
-	const body = DOTS[kind] ? DOTS[kind].flatMap((l, y) => [...l].map((d, x) => d === ' ' ? '' : `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${{ '#': '#111', o: c, d: dark, w: '#8A5A2B' }[d]}"/>`)).join('')
-		: kind === 'dot' ? `<circle cx="8" cy="8" r="4.5" fill="${c}" stroke="#111" stroke-width="1.2"/>`
-		: kind === 'ring' ? `<circle cx="8" cy="8" r="5.6" fill="none" stroke="#111" stroke-width="3.2"/><circle cx="8" cy="8" r="5.6" fill="none" stroke="${c}" stroke-width="1.8"/><circle cx="8" cy="8" r="1.1" fill="${c}"/>`
-		: `<path d="M8 1v14M1 8h14" stroke="#111" stroke-width="3.2"/><path d="M8 1.7v12.6M1.7 8h12.6" stroke="${c}" stroke-width="1.5"/>`
-	return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 16 16" shape-rendering="${DOTS[kind] ? 'crispEdges' : 'auto'}">${body}</svg>`
 }

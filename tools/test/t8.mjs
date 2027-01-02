@@ -21,7 +21,7 @@ export default async ({ page, go, click, wait, bad }) => {
 		await wait(250); ok(l + ': picks another one', await at() === 'fab' && (l === 'inventory' || /Fabul/.test(await ev(() => document.querySelector('.scene :is(h1, .which, .split2)')?.textContent))), [await at()])
 		// a menu on it, and the way to its page
 		if (!['workbench'].includes(l)) { await ev(() => document.querySelector('.scene [aria-label=More]')?.click()); await wait(150); const m = await ev(() => document.querySelector('.menu')?.innerText); if (l !== 'launch_pad') ok(l + ': menu', /Duplicate/.test(m), m); await page.keyboard.press('Escape'); await wait(50) }
-		if (!['inventory', 'launch_pad', 'lobby'].includes(l)) await ev(() => document.querySelector('.scene h1').click()); else await ev(() => document.querySelector('.scene :is([aria-label="Mods and settings"], .short .btn:nth-child(2))').click())
+		if (!['inventory', 'launch_pad', 'lobby'].includes(l)) await ev(() => document.querySelector('.scene h1').click()); else await ev(() => document.querySelector('.scene :is([aria-label="Mods and settings"], .short .btn:nth-child(2), .dock .wide)').click())
 		await wait(450); ok(l + ': opens it', /Fabulously/.test(await title()) && !await ev(() => document.body.classList.contains('home')), await title())
 		// the list of all, and back
 		await ev(async () => (await import('/js/app.js')).back()); await wait(450); ok(l + ': back', await ev(() => !!document.querySelector('.scene')) && await at() === 'fab')

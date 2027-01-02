@@ -101,18 +101,20 @@ async function themes(ctx) {
 		// the options of what is picked: the launcher and the client keep their own, linked ones change together
 		const flag = k => linked || place === 'launcher' ? store.get(k, true) : store.client(k) !== 'false'
 		const both = async (k, v) => { if (linked || place === 'launcher') store.set({ [k]: v }); if (linked || place === 'client') await store.setClient({ [k]: String(v) }) }
-		fill(body, h('div.bar', !linked && segments(Object.entries(PLACES), place, v => { place = v; draw() }), h('span.grow'), h('span.dim', 'The same everywhere'), toggle(linked, async v => { store.set({ themeLinked: v }); if (v) await pick(pickedIn.launcher()); draw() }, { label: 'The same theme everywhere' })),
+		fill(body, !linked && h('div.bar', segments(Object.entries(PLACES), place, v => { place = v; draw() })),
 			h('div.grid', { style: { '--min': '13em' } }, plain(linked ? 'None' : place === 'launcher' ? 'None' : 'Vanilla', 'x', on === 'vanilla', () => pick('vanilla')), list.map(t => kept.get(t.id, JSON.stringify(t), on === t.id, () => tile('themes', t, false, () => choose(t.id)))), adder('Add a theme', false, () => edit({ kind: 'themes', done: pick }))),
-			title('Options', 'sliders'), rows(
+			title('Options', 'sliders'), rows(...[
+				row('The same everywhere', 'One theme for the launcher, the client and vanilla.', toggle(linked, async v => { store.set({ themeLinked: v }); if (v) await pick(pickedIn.launcher()); draw() }, { label: 'The same theme everywhere' })),
 				...place === 'vanilla' && !linked ? [] : [row('Animated', 'Videos play. Otherwise their first picture is shown.', toggle(flag('animateThemes'), v => both('animateThemes', v), { label: 'Animated' }))],
 				...linked || place === 'launcher' ? [row('Blur', 'Of the picture behind the launcher.', slider({ min: 0, max: 20, value: look.value('themeBlur'), unit: ' px', label: 'Blur', live: v => look.change({ themeBlur: v }) })), row('Darker', 'So that text is easy to read.', slider({ min: 0, max: 80, value: look.value('themeShade'), unit: '%', label: 'Darker', live: v => look.change({ themeShade: v }) }))] : [],
 				...linked || place === 'vanilla' ? [row('Music in vanilla', 'The sound of the theme takes the place of the menu music, in instances with the vanilla theme.', toggle(store.get('vanilla.music', true), v => { store.set({ 'vanilla.music': v }); return applyVanilla() }, { label: 'Music in vanilla' }))] : [],
 				...linked || place === 'launcher' ? [row('Pause in the background', 'Nothing plays while another window is in front.', toggle(store.get('themePause', true), v => store.set({ themePause: v }), { label: 'Pause in the background' }))] : [],
 				// what the launcher plays has its speaker in the corner; only the client's own sound is set here
 				...linked || place !== 'client' ? [] : [row('Sound', 'Videos with sound are heard.', toggle(flag('themeSound'), v => both('themeSound', v), { label: 'Sound' })),
-					row('Volume', null, slider({ min: 0, max: 100, value: +(store.client('themeVolume') ?? 100), unit: '%', label: 'Volume', done: v => store.setClient({ themeVolume: String(v) }).catch(oops) }))]))
+					row('Volume', null, slider({ min: 0, max: 100, value: +(store.client('themeVolume') ?? 100), unit: '%', label: 'Volume', done: v => store.setClient({ themeVolume: String(v) }).catch(oops) }))]
+			].sort((a, b) => a.textContent.localeCompare(b.textContent, 'en'))))
 	}
-	ctx.head('Themes', ['Cosmetics'])
+	ctx.head('Cosmetics')
 	ctx.on('library', draw)
 	ctx.on('client', c => 'menuTheme' in c && draw())
 	ctx.drop = files => edit({ kind: 'themes', file: files[0] })
@@ -223,7 +225,7 @@ async function wardrobe(ctx) {
 		await call('open_url', { url: 'https://www.minecraft.net/en-us/msaprofile/mygames/editskin' })
 		toast(`Sign in there, pick “${s.slim ? 'Slim' : 'Wide'}” and upload the file you just saved`, { time: 15000 })
 	}
-	ctx.head('Wardrobe', ['Cosmetics'], btn({ text: 'Bring over', icon: 'download', kind: 'bare' }, async e => {
+	ctx.head('Cosmetics', [], btn({ text: 'Bring over', icon: 'download', kind: 'bare' }, async e => {
 		const at = e.currentTarget, l = (await call('import_sources')).filter(s => ['Competent Launcher', 'Modrinth App'].includes(s.kind))
 		menu(at, l.map(s => ({ text: s.name, small: s.mc, do: async () => { const n = await call('import_cosmetics', { path: s.path }); toast(n ? `${many(n, 'new item')} came over` : 'There is nothing new in it') } })), { right: true, find: l.length > 8 })
 	}))

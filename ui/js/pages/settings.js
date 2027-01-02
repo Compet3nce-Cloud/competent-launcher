@@ -8,16 +8,17 @@ import { swatch } from '../color.js'
 import { button as fontButton } from '../fonts.js'
 import { edit } from '../editor.js'
 import { install } from '../update.js'
+import * as spotify from '../spotify.js'
 
 /** Groups and pages, A to Z: [name, [[id, name, icon, what makes it, words to find it by]]] */
 const ALL = [
-	['Customization', [['kinds', 'Button types', 'layers', o => kinds(o), 'navigation tabs arrows play menu every'], ['buttons', 'Buttons', 'button', o => buttons(o), 'accent shape style hover selected letters size'], ['cards', 'Cards and fields', 'swatch', o => cards(o), 'labels rows space'], ['layout', 'Layout', 'grid', o => layout(o), 'lobby bento mini stage navigation'], ['looks', 'Looks', 'sparkle', o => looks(o), 'themes presets ready random share code'], ['menus', 'Menus and messages', 'chat', o => menus(o), 'dialogs windows toasts hints tooltips'], ['motion', 'Motion and sounds', 'wand', o => motion(o), 'animation click'], ['pointer', 'Mouse pointer', 'cursor', o => pointer(o), 'cursor'], ['switches', 'Switches and sliders', 'sliders', o => switches(o), 'scrollbar knob'], ['symbols', 'Symbols', 'star', o => symbols(o), 'icons'], ['text', 'Text and size', 'type', o => text(o), 'font scale zoom headings letters'], ['window', 'Window', 'window', o => window_(o), 'sidebar background taskbar full screen pattern edge']]],
+	['Customization', [['buttons', 'Buttons', 'button', o => buttons(o), 'accent shape style hover selected letters size types navigation tabs play menu every'], ['cards', 'Cards and fields', 'swatch', o => cards(o), 'labels rows space'], ['layout', 'Layout', 'grid', o => layout(o), 'lobby bento mini stage navigation'], ['looks', 'Looks', 'sparkle', o => looks(o), 'themes presets ready random share code'], ['menus', 'Menus and messages', 'chat', o => menus(o), 'dialogs windows toasts hints tooltips'], ['motion', 'Motion and sounds', 'wand', o => motion(o), 'animation click'], ['switches', 'Switches and sliders', 'sliders', o => switches(o), 'scrollbar knob'], ['text', 'Text and symbols', 'type', o => text(o), 'font scale zoom headings letters size icons'], ['window', 'Window', 'window', o => window_(o), 'sidebar background taskbar full screen pattern edge']]],
 	['Game', [['modrinth', 'Modrinth App', 'box', o => modrinth(o)], ['saved', 'Saved settings', 'save', o => saved(o), 'backup copies'], ['sharing', 'Sharing', 'link', o => sharing(o), 'new instances']]],
-	['General', [['controls', 'Controls', 'keys', o => controls(o), 'keys keybinds shortcuts'], ['launcher', 'Launcher', 'gear', o => launcher(o), 'startup tray folder'], ['updates', 'Updates', 'download', o => updates(o), 'version changelog']]],
+	['General', [['controls', 'Controls', 'keys', o => controls(o), 'keys keybinds shortcuts'], ['launcher', 'Launcher', 'gear', o => launcher(o), 'startup tray folder'], ['spotify', 'Spotify overlay', 'music', o => spotify_(o), 'music song player now playing'], ['updates', 'Updates', 'download', o => updates(o), 'version changelog']]],
 ]
 const PAGES = new Map(ALL.flatMap(([group, l]) => l.map(([id, name, ic, make, words]) => [id, { id, name, ic, make, words, group }])))
-/** Where things were before 0.14.11. */
-const OLD = { customization: 'looks', game: 'modrinth', general: 'controls', colors: 'buttons', instances: 'layout', parts: 'window', sounds: 'motion' }
+/** Where things were in older versions. */
+const OLD = { customization: 'looks', game: 'modrinth', general: 'controls', colors: 'buttons', instances: 'layout', parts: 'window', sounds: 'motion', kinds: 'buttons', symbols: 'text', pointer: 'looks' }
 
 // ---------- the page ----------
 
@@ -35,7 +36,7 @@ export async function page(c, what, at) {
 	const p = here = PAGES.get(what) || PAGES.get(OLD[what]) || PAGES.get('looks')
 	for (const b of list.querySelectorAll('button')) { const on = b.dataset.to === p.id; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false') }
 	const actions = h('span.bar.flat')
-	c.head(p.name, [{ text: 'Settings', to: ['settings'] }, p.group], actions)
+	c.head(p.name, [], actions)
 	let draws = 0
 	redraw = async () => {
 		const n = ++draws, e = await p.make({ draw: redraw, ctx: c, actions })
@@ -155,7 +156,8 @@ function buttons() {
 	return [sample(),
 		title('Buttons', 'button'), part('button', null, [tint('accent', 'Accent colour', 'Play, chosen things and sliders.', 'accent'), num('own.buttonShadow', 'Shadow'), num('own.buttonSize', 'Size'), pick('menuButtonStyle', 'Style'), pick('corners', 'Corners of everything', 'Sharp wins over the shape and every single corner.')]),
 		title('Letters and symbols', 'type'), az(one('own.buttonText', 'Colour of the text'), pick('own.buttonCase', 'Letters'), num('own.buttonSpacing', 'Space between letters'), onoff('own.buttonIcons', 'Symbols beside the text')),
-		title('Selected', 'check'), part('selected', 'Behind what is open in the navigation.', [pick('own.mark', 'Mark', 'Of what is open.')]), title('Shape', 'crop'), tiles('menuButtonShape', v => h('div.shot', { style: { 'aspect-ratio': '2.6' } }, h('div', { style: { width: '5.4em', height: '1.9em', background: 'var(--accent-fill)', ...SHAPES[v] } }))), title('Under the mouse', 'pencil'), part('hover', null, [one('own.hoverColor', 'Edge: colour'), pick('own.hoverEdge', 'Edge: width')])]
+		title('Selected', 'check'), part('selected', 'Behind what is open in the navigation.', [pick('own.mark', 'Mark', 'Of what is open.')]), title('Shape', 'crop'), tiles('menuButtonShape', v => h('div.shot', { style: { 'aspect-ratio': '2.6' } }, h('div', { style: { width: '5.4em', height: '1.9em', background: 'var(--accent-fill)', ...SHAPES[v] } }))), title('Under the mouse', 'pencil'), part('hover', null, [one('own.hoverColor', 'Edge: colour'), pick('own.hoverEdge', 'Edge: width')]),
+		title('One type by itself', 'layers'), ...kinds()]
 }
 const cards = () => [sample(field({ icon: 'search', placeholder: 'A field' }), h('span.chip', 'Label'), h('span.chip.client', 'Client')),
 	title('Cards', 'layers'), part('card', 'Behind settings, instances and tiles.', [pick('own.chips', 'Labels', 'Small marks such as the version.'), onoff('own.cardEdge', 'Edge under the mouse'), num('own.pictureCorner', 'Pictures: corners'), num('own.cardShadow', 'Shadow')]),
@@ -168,7 +170,7 @@ function kinds() {
 		play: () => { const b = btn({ text: 'Play', icon: 'play', kind: 'accent' }, noop); b.classList.add('play'); return b }, seg: () => segments([['a', 'First'], ['b', 'Second'], ['c', 'Third']], 'a', noop, { label: 'Example' }), pick: () => choose([['a', 'Value'], ['b', 'Another']], 'a', noop, { label: 'Example' }),
 		menu: () => btn({ text: 'Open a menu', icon: 'down' }, e => { menu(e.currentTarget, [{ text: 'First', icon: 'box', on: true }, { text: 'Second', icon: 'folder' }, { text: 'Third', icon: 'image' }]) }),
 	}
-	return [h('p.dim', { style: { 'margin-bottom': '.8em' } }, 'What is not changed here is as on the page Buttons.'), ...Object.entries(look.KINDS).map(([id, [name, small, , o]]) => {
+	return [h('p.dim', { style: { 'margin-bottom': '.8em' } }, 'What is not changed here is as set above.'), ...Object.entries(look.KINDS).map(([id, [name, small, , o]]) => {
 		const k = x => `own.${id}-${x}`, paints = (x, n, s) => tint(k(x), n, s, 'part')
 		return h('details.kind', { open: opened.has('kind-' + id), ontoggle: e => e.target.open ? opened.add('kind-' + id) : opened.delete('kind-' + id) },
 			h('summary.p-card', icon('forward'), h('div.t', h('h2', name), h('small', small)), samples[id]?.()),
@@ -188,14 +190,13 @@ const switches = () => [sample(toggle(true, () => {}, { label: 'Example' }), tog
 	title('Sliders', 'sliders'), az(one('own.sliderColor', 'Colour'), pick('own.sliderLook', 'Design'), pick('own.sliderKnob', 'Knob'), num('own.sliderWidth', 'Width')),
 	title('Switches', 'button'), az(num('own.switchSize', 'Size'), pick('style.switchDetail', 'Design'), pick('motion.switch', 'Motion'), pick('style.switchShape', 'Shape', 'Of switches, not of check boxes.'), pick('menuSwitches', 'Type'), tint('style.knob', 'Colour of the knob', 'Also of sliders.', 'knob'), tint('style.off', 'Colour when off', null, 'switch'), tint('style.on', 'Colour when on', null, 'switch'))]
 const text = () => [title('Headings', 'type'), az(one('own.headColor', 'Colour'), pick('own.headings', 'Design'), pick('own.headCase', 'Letters'), num('own.headSize', 'Size')),
-	title('Text', 'pencil'), az(one('own.selection', 'Colour of marked text'), num('own.lineHeight', 'Height of lines'), pick('own.textShadow', 'Shadow'), num('own.textSpacing', 'Space between letters'), pick('own.weight', 'Thickness'), tint('style.danger', 'Colour of warnings', null, 'text', true), tint('style.dimText', 'Colour of dim text', null, 'text', true), tint('style.faintText', 'Colour of faint text', null, 'text', true), tint('clientText', 'Colour of text', null, 'text', true), opt('Font', 'One of these, or any font of this computer.', 'font', fontButton(look.value('font'), v => look.change({ font: v }), 'Font')), num('menuScale', 'Size of everything', '100% keeps the Vanilla font sharp.'))]
+	title('Text', 'pencil'), az(one('own.selection', 'Colour of marked text'), num('own.lineHeight', 'Height of lines'), pick('own.textShadow', 'Shadow'), num('own.textSpacing', 'Space between letters'), pick('own.weight', 'Thickness'), tint('style.danger', 'Colour of warnings', null, 'text', true), tint('style.dimText', 'Colour of dim text', null, 'text', true), tint('style.faintText', 'Colour of faint text', null, 'text', true), tint('clientText', 'Colour of text', null, 'text', true), opt('Font', 'One of these, or any font of this computer.', 'font', fontButton(look.value('font'), v => look.change({ font: v }), 'Font')), num('menuScale', 'Size of everything', '100% keeps the Vanilla font sharp.')),
+	title('Symbols', 'star'), az(one('own.symbolColor', 'Colour', 'In the navigation, headings and buttons.'), onoff('own.symbolFill', 'Filled in'), num('own.symbolSize', 'Size'), num('own.symbolWeight', 'Thickness'))]
 
 const menus = () => [sample(btn({ text: 'Dialog', icon: 'window' }, () => { ask('An example', 'This is how dialogs look.', 'Done') }), btn({ text: 'Menu', icon: 'down' }, e => { menu(e.currentTarget, [{ text: 'First', icon: 'box' }, { text: 'Second', icon: 'folder' }, null, { text: 'Delete', icon: 'trash', danger: true }]) }), btn({ text: 'Message', icon: 'chat' }, () => { toast('This is a message') })),
 	title('Behind dialogs', 'layers'), az(num('own.veilBlur', 'Blur'), num('own.veil', 'Darkness')),
 	title('Hints and messages', 'chat'), az(pick('own.hints', 'Hints', 'What a button is for, when the mouse rests on it.'), num('own.toastTime', 'Messages: how long'), pick('own.toastPlace', 'Messages: place')),
 	title('Menus and dialogs', 'window'), az(one('own.menuColor', 'Colour'), num('own.dialogCorner', 'Corners of dialogs'), num('own.menuRoom', 'Height of menu lines'), num('own.menuOpacity', 'Opacity', 'What is behind them is blurred.'))]
-const pointer = () => [tiles('own.pointer', v => h('div.shot', { style: { 'aspect-ratio': '2' } }, v === 'system' ? icon('cursor') : h('img', { src: look.pointer(v, 40), alt: '', style: { width: '40px', height: '40px', 'object-fit': 'contain' } })), '8em'), title('Options', 'sliders'), az(one('own.pointerColor', 'Colour'), num('own.pointerSize', 'Size'))]
-const symbols = () => [sample(...['box', 'shirt', 'image', 'gear', 'folder', 'palette', 'star', 'world'].map(icon)), az(one('own.symbolColor', 'Colour', 'In the navigation, headings and buttons.'), onoff('own.symbolFill', 'Filled in'), num('own.symbolSize', 'Size'), num('own.symbolWeight', 'Thickness'))]
 
 function looks({ draw }) {
 	const mine = store.get('myLooks', []), now = look.now()
@@ -264,6 +265,15 @@ const launcher = ({ draw }) => [title('Files', 'folder'), az(plain('Folder of th
 	title('Startup', 'bolt'), az(flag('closeToTray', 'Close to the tray', 'The launcher keeps running when its window is closed. Otherwise it ends, unless a game runs.', false), plain('Start page', null, choose([['cosmetics/themes', 'Themes'], ['cosmetics/wardrobe', 'Wardrobe'], ['instances', 'Instances'], ['media/screenshots', 'Screenshots']].sort((a, b) => a[1].localeCompare(b[1])), store.get('startPage', 'instances'), v => store.set({ startPage: v }), { label: 'Start page' }))),
 	title('While playing', 'play'), az(
 		plain('When a game starts', 'In the tray the launcher needs almost nothing of the computer.', choose([['minimize', 'Minimize'], ['keep', 'Stay open'], ['tray', 'To the tray']], store.get('whilePlaying', 'keep'), v => { store.set({ whilePlaying: v }); draw() })), store.get('whilePlaying', 'keep') === 'tray' && flag('comeBack', 'Come back after the game', 'The window opens again, without getting in front.'))]
+/** What plays in Spotify, over the launcher (js/spotify.js). */
+function spotify_({ draw }) {
+	const on = spotify.value('on'), is = (k, name, small) => plain(name, small, toggle(spotify.value(k), v => spotify.change({ [k]: v }), { label: name }))
+	const list = (k, name, small) => plain(name, small, choose(spotify.CHOICES[k], spotify.value(k), v => spotify.change({ [k]: v }), { label: name }))
+	const per = (k, name, small, min) => plain(name, small, slider({ min, max: k === 'size' ? 150 : 100, value: spotify.value(k), unit: '%', label: name, live: v => spotify.change({ [k]: v }) }))
+	return [rows(plain('Spotify overlay', 'Shows the song that plays in the Spotify app, with buttons for it. No sign-in is needed.', toggle(on, v => { spotify.change({ on: v }); draw() }, { label: 'Spotify overlay' }))),
+		...on ? [title('Look', 'palette'), az(is('tint', 'Colour of the cover'), list('design', 'Design'), per('opacity', 'Opacity', null, 30), list('place', 'Place', 'Or drag it to where you want it.'), is('bar', 'Progress', 'A click on it goes to that part of the song.'), per('size', 'Size', null, 75)),
+			title('When it shows', 'clock'), az(is('paused', 'While paused'), is('closed', 'While Spotify is closed', 'With a button that opens it.'))] : []]
+}
 function updates() {
 	const u = store.info.update
 	return [az(flag('clientUpdates', 'Update the client by itself', 'In instances made here, before the game starts.'), flag('launcherUpdates', 'Update the launcher by itself', 'When it starts, and every half an hour. Checked by its signature.'),

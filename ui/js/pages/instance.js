@@ -16,7 +16,7 @@ export async function page(ctx, id, tab, more) {
 	tab ||= i.loader === 'vanilla' ? 'worlds' : 'mod'
 	const body = h('div')
 	const draw = () => {
-		ctx.head(i.name, [{ text: 'Instances', to: ['instances'] }], btn({ icon: 'folder', hint: 'Folder', off: i.waiting }, () => call('open_folder', { id, sub: '' })), btn({ icon: 'dots', hint: 'More' }, e => instanceMenu(e.currentTarget, i, { right: true, here: true })), playButton(i))
+		ctx.head(i.name, [{ text: 'Instances', to: ['instances'] }], btn({ icon: 'dots', hint: 'More' }, e => instanceMenu(e.currentTarget, i, { right: true, here: true })), playButton(i))
 		const pic = picture(i.icon, i.iconTime)
 		pic.dataset.hint = 'Change the icon'
 		pic.onclick = e => menu(e, [{ text: 'Another picture', icon: 'image', do: async () => { const [f] = await call('pick', { kind: 'picture', title: 'Pick an icon' }); if (f) await call('inst_edit', { id, change: { icon: f } }) } }, { text: 'The original', icon: 'undo', do: () => call('inst_edit', { id, change: { icon: null } }) }])
@@ -48,7 +48,7 @@ export async function content(ctx, get, kind, world, body) {
 	world = world || null
 	const where = { id, kind, world }
 	let all = null, word = '', show = 'all', updates = {}, known = {}
-	const list = h('div.rows'), info = h('span.dim'), up = h('span')
+	const list = h('div.rows'), find_ = field({ icon: 'search', placeholder: `Search ${one}s`, live: v => { word = v; draw() } }), up = h('span')
 	const load = async () => { all = await call('content_list', where); draw(); find() }
 	const find = async () => {
 		// icons and names from Modrinth for files that have none of their own
@@ -65,10 +65,11 @@ export async function content(ctx, get, kind, world, body) {
 	const draw = () => {
 		const w = word.toLowerCase().trim()
 		const l = all.filter(f => (!w || `${f.name} ${f.file} ${f.description}`.toLowerCase().includes(w)) && (show === 'all' || (show === 'on') === f.on))
-		info.textContent = all.length ? many(all.length, one) + (all.some(f => !f.on) ? `, ${all.filter(f => !f.on).length} off` : '') : ''
+		const off = all.filter(f => !f.on).length
+		find_.input.placeholder = all.length > 1 ? `Search ${all.length} ${one}s${off ? `, ${off} off` : ''}` : `Search ${one}s`
 		const n = Object.keys(updates).length
 		// mods change together, so that they still fit
-		if (kind === 'mod') fill(up, all.length ? btn({ text: n ? `Update all mods (${n})` : 'Update all mods', icon: 'download', kind: n ? 'accent' : '', off: get().state === 'running' && 'Close the game first' }, () => updateAll(id)) : null)
+		if (kind === 'mod') fill(up, all.length ? btn({ text: n ? `Update all mods (${n})` : 'Update all mods', icon: 'download', off: get().state === 'running' && 'Close the game first' }, () => updateAll(id)) : null)
 		else fill(up, n ? btn({ text: `Update ${n === 1 ? '1' : 'all ' + n}`, icon: 'download', kind: 'accent' }, async () => { for (const s of Object.keys(updates)) await update(all.find(f => f.sha1 === s), updates[s]); toast('Everything is up to date') }) : null)
 		fill(list, l.length ? l.map(f => {
 			const k = known[f.sha1], p = k?.project, u = updates[f.sha1]
@@ -97,9 +98,12 @@ export async function content(ctx, get, kind, world, body) {
 	ctx.drop = add
 	ctx.dropText = `Drop ${one}s (.${end}) to add them`
 	ctx.on('content', () => load().catch(() => {}))
-	fill(body, world && h('div.bar', btn({ text: 'Worlds', icon: 'back', kind: 'bare' }, () => swap('instance', id, 'worlds')), h('span', 'Data packs of ' + world)), h('div.bar', h('div.grow', field({ icon: 'search', placeholder: `Search ${one}s`, live: v => { word = v; draw() } })), kind === 'mod' && segments([['all', 'All'], ['off', 'Off'], ['on', 'On']], 'all', v => { show = v; draw() }), up,
-		btn({ icon: 'refresh', hint: 'Look for updates' }, async () => { updates = await newer(); draw(); if (!Object.keys(updates).length) toast('Everything is up to date') }),
-		btn({ icon: 'folder', hint: 'Add files' }, async () => { const f = await call('pick', { kind: kind === 'mod' ? 'mod' : 'zip', title: `Add ${one}s`, many: true }); if (f.length) await add(f) }), btn({ text: 'Browse', icon: 'compass', kind: 'accent' }, browse)), h('div', { style: { margin: '-.3em 0 .5em' } }, info), list)
+	fill(body, world && h('div.bar', btn({ text: 'Worlds', icon: 'back', kind: 'bare' }, () => swap('instance', id, 'worlds')), h('span', 'Data packs of ' + world)), h('div.bar', h('div.grow', find_), kind === 'mod' && segments([['all', 'All'], ['off', 'Off'], ['on', 'On']], 'all', v => { show = v; draw() }), up,
+		btn({ icon: 'dots', hint: 'More' }, e => menu(e.currentTarget, [
+			{ text: 'Add files', icon: 'plus', do: async () => { const f = await call('pick', { kind: kind === 'mod' ? 'mod' : 'zip', title: `Add ${one}s`, many: true }); if (f.length) await add(f) } },
+			{ text: 'Look for updates', icon: 'refresh', do: async () => { updates = await newer(); draw(); const n = Object.keys(updates).length; toast(n ? `${many(n, 'update')} found` : 'Everything is up to date') } },
+			{ text: 'Show the folder', icon: 'folder', do: () => call('open_folder', { id, sub: world ? `saves/${world}/datapacks` : folder }) },
+		], { right: true })), btn({ text: `Add ${one}s`, icon: 'plus', kind: 'accent' }, browse)), list)
 	fill(list, wait())
 	await load()
 	if (kind !== 'datapack') newer().then(u => { updates = u; if (ctx.alive() && all) draw() }).catch(() => {})

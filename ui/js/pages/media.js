@@ -8,7 +8,7 @@ export async function page(ctx, kind, only = '') {
 	const shots = kind === 'screenshots'
 	let list = [], word = '', from = only
 	const grid = h('div.grid', { style: { '--min': shots ? '15em' : '19em' } }), box = h('div', wait()), info = h('span.dim')
-	ctx.head(shots ? 'Screenshots' : 'Replays', ['Media'])
+	ctx.head('Media')
 	// pictures are made small when they come into view, a few at a time
 	const queue = []
 	let busy = 0

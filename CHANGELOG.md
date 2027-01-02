@@ -2,6 +2,15 @@
 
 A big update raises the second number, a small one the third.
 
+## 1.17.13 - 2027-01-02
+- Spotify overlay: the song that plays in the Spotify app, with its cover, previous, pause, next and a progress bar. It is off at first: turn it on in Settings > General > Spotify overlay. No sign-in is needed.
+- The overlay has three designs (Card, Compact, Mini), six places or wherever you drag it, its size, opacity and the colour of the cover. In its six places it never covers a button: the page makes room for it.
+- Gone: the page Mouse pointer, the arrows for back and forward, and going back with the buttons at the side of the mouse. Alt+Left and Alt+Right still work.
+- Settings are shorter: Button types are on the page Buttons, Symbols are on Text and symbols.
+- Clearer pages: one title instead of two lines, calm tabs, and only the main button of a page has the full colour.
+- Mods: Add mods is one button, and adding files, looking for updates and the folder are in the menu beside it.
+- The start page Lobby says Mods and settings instead of showing symbols, and The same everywhere is now one of the options of Themes.
+
 ## 1.16.13 - 2027-01-02
 - New instances are made by the launcher itself: the Modrinth App doesn't open and doesn't ask anything. Only when it has no Java yet for that version of Minecraft, or a modpack has files from unusual places, the app still makes it. Minecraft itself is downloaded at the first start.
 - Scrolling through mods is smooth, in an instance and while browsing Modrinth.

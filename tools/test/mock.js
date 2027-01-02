@@ -23,6 +23,7 @@ const body = `# Sodium\n\nSodium is a **powerful** rendering engine, which *grea
 const mc = [['26.3-snapshot-2', 'snapshot'], ['26.2', 'release'], ['26.1', 'release'], ['1.21.11', 'release'], ['1.21.10', 'release'], ['1.20.1', 'release'], ['1.8.9', 'release']].map(([id, kind]) => ({ id, kind }))
 const film = path => ({ path, url: null, title: null, seconds: 6, width: 640, height: 360, fps: 30, sound: true })
 const C = {
+	spotify_now: ({ cover }) => S.song ? { ...S.song, ...cover && { cover: P('red.png'), colour: '5A1420' } } : null, spotify_do: ({ what }) => { if (what === 'toggle') S.song.playing = !S.song.playing; if (what === 'next') S.song = { ...S.song, title: 'Another song', at: 0 } }, spotify_open: () => null,
 	start_info: () => ({ version: '1.0.0', settings: S.settings, client: S.client, modrinth: true, modrinthUsed: true, tasks: [], update: null, windows: true, folder: 'C:\\Users\\me\\AppData\\Roaming\\CompetentLauncher', test: true }),
 	settings_patch: () => null, window_mini: () => null, window_ready: () => null, tasks: () => [], inst_list: () => S.instances, client_get: () => S.client, client_set: () => null,
 	lib_list: ({ kind }) => S.lib[kind], lib_thumb: ({ kind, id }) => S.lib[kind].find(x => x.id === id).source, lib_still: ({ kind, id }) => S.lib[kind].find(x => x.id === id).source, lib_preview: ({ kind }) => { if (kind === 'themes') throw 'no ffmpeg'; return S.later(P('cape.mp4')) },

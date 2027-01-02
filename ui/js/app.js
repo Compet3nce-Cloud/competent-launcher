@@ -8,6 +8,7 @@ import * as sound from './sound.js'
 import { misfit } from './fix.js'
 import * as update from './update.js'
 import * as editor from './editor.js'
+import * as spotify from './spotify.js'
 import { face, backdrop } from './art.js'
 
 /** The sections: the instances, then the others A to Z: [id, name, icon, [[id, name, icon]]] */
@@ -54,7 +55,8 @@ async function open(to, quiet) {
 		on: (what, f) => off.push(store.on(what, f)),
 		later: f => off.push(f),
 		end: () => { for (const f of off) f(); me.drop = null },
-		head: (name, crumbs = [], ...actions) => { fill(crumb, crumbs.flatMap((c, i) => [i ? h('span', '/') : null, c.to ? h('button', { type: 'button', onclick: () => go(...c.to) }, c.text) : h('span', c.text || c)])); title.textContent = name; fill(actionsBox, actions); document.title = name + ' - Competent Launcher' },
+		/** crumbs: the pages above this one, [{text, to}] */
+		head: (name, crumbs = [], ...actions) => { fill(crumb, crumbs.flatMap((c, i) => [i ? h('span', '/') : null, h('button', { type: 'button', onclick: () => go(...c.to) }, c.text)])); crumb.hidden = !crumbs.length; title.textContent = name; fill(actionsBox, actions); document.title = name + ' - Competent Launcher' },
 		/** A picture before the name, and what there is to know after it. */
 		lead: (pic, ...facts) => { fill(leadBox, pic); fill(factsBox, facts) },
 		drop: null, el: page,
@@ -78,7 +80,7 @@ async function open(to, quiet) {
 		me.shown?.()
 		page.scrollTop = quiet && same(from?.slice(0, 2), to.slice(0, 2)) ? keep.get(from.join('/')) || 0 : keep.get(to.join('/')) || 0
 	} catch (e) { if (ctx === me) { console.error(e); fill(page, h('div.empty', icon('warn'), h('p', String(e?.message || e)), btn({ text: 'Try again', icon: 'refresh' }, reload))) } }
-	arrows()
+	store.tell('page')
 }
 
 /** The start page of the layout fills the window; every other page has its title above it. In the layout Mini the window itself is small there. */
@@ -94,10 +96,9 @@ async function place(to) {
 // ---------- the bar ----------
 
 const crumb = h('div.crumb'), title = h('h1'), tabsBox = h('div.tabs'), leadBox = h('div.lead'), factsBox = h('div.facts2', { 'data-tauri-drag-region': '' }), actionsBox = h('div.side')
-const backB = h('button', { type: 'button', hint: 'Back', 'aria-label': 'Back', onclick: () => back() }, icon('back')), nextB = h('button', { type: 'button', hint: 'Forward', 'aria-label': 'Forward', onclick: () => back(1) }, icon('forward'))
-function arrows() { backB.disabled = at < 1; nextB.disabled = at >= history.length - 1 }
-bar.append(h('div.arrows', backB, nextB), leadBox, h('div.named', { style: { 'min-width': 0 }, 'data-tauri-drag-region': '' }, crumb, title), h('div.mid', { 'data-tauri-drag-region': '' }, tabsBox, factsBox), actionsBox)
-addEventListener('mouseup', e => { if (e.button === 3) back(); if (e.button === 4) back(1) })
+bar.append(leadBox, h('div.named', { style: { 'min-width': 0 }, 'data-tauri-drag-region': '' }, crumb, title), h('div.mid', { 'data-tauri-drag-region': '' }, tabsBox, factsBox), actionsBox)
+// the buttons at the side of a mouse do nothing here: without this the browser would go back with them
+for (const w of ['mousedown', 'mouseup']) addEventListener(w, e => { if (e.button > 2) e.preventDefault() })
 
 // ---------- navigation ----------
 
@@ -301,6 +302,7 @@ async function start() {
 		// shown once there is something to see
 		requestAnimationFrame(() => requestAnimationFrame(() => call('window_ready')))
 		theme.start().catch(oops)
+		spotify.start()
 		setTimeout(learn, 1500)
 		update.news()
 		await first

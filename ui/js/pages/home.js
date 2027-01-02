@@ -209,7 +209,7 @@ const SCENES = {
 			backdrop('dusk')
 			mine()
 			fill(dock, h('div.which', { role: 'button', tabindex: 0, 'aria-label': 'Another instance', onclick: e => choices(e.currentTarget, true), onkeydown: e => { if (e.key === 'Enter' && e.target === e.currentTarget) choices(e.currentTarget, true) }, oncontextmenu: picks(now).oncontextmenu }, art(now), h('div.two.over', h('span.name.ell', now.name), h('small.ell', version(now)), now.client ? h('small', `Client ${now.client.version}`) : null, h('small.ell', last(now))), icon('down')),
-				h('div.acts', openB(now), sign('folder', 'Folder', () => folder(now), ''), moreB(now)), play(now, 'huge own'))
+				h('div.acts', btn({ icon: 'sliders', text: now.loader === 'vanilla' ? 'Worlds and settings' : 'Mods and settings', kind: 'wide' }, () => open(now)), moreB(now)), play(now, 'huge own'))
 		}
 	},
 

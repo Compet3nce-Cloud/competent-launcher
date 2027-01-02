@@ -23,6 +23,8 @@ html[data-light] #side .logo img { filter: invert(1) hue-rotate(180deg) }
 #nav button.on svg { color: var(--accent) }
 #side .find { display: flex; align-items: center; gap: .3em; padding: .5em .7em; min-height: 2.25em; color: var(--dim); flex: none }
 #side .find:hover { color: var(--text) } #side .find svg { margin: auto }
+/* the symbols beside the search are buttons, not fields */
+#side .find:is(.all, .new) { background: none; box-shadow: none } html #side .find:is(.all, .new)::before { content: none } #side .find:is(.all, .new):hover { background: color-mix(in srgb, var(--hover-1) 70%, transparent) }
 #side .find kbd { margin-left: 2em; color: var(--faint); font: inherit; white-space: nowrap }
 #side .foot { flex: none } #side .foot:empty { display: none }
 #side .find.new { display: none } html:is([data-layout=lobby], [data-layout=orbit], [data-layout=launchpad], [data-layout=stage]) #side .find.new { display: flex }
@@ -36,7 +38,7 @@ html[data-frame=top] #side { flex-direction: row; align-items: center; gap: .55e
 html[data-frame=top] .logo { flex: none; margin-right: 1em } html[data-frame=top] .logo img { height: 1.6em }
 html[data-frame=top] #nav { flex: 0 1 auto; margin-right: auto } html[data-frame=top] #side .find { order: 2 } html[data-frame=top] #side .foot { order: 1 }
 html[data-frame=top] #main { border-radius: 0 } html[data-frame=top] #bar { padding-right: 1.3em }
-@container frame (max-width: 80em) { #side .find > :is(span, kbd) { display: none } }
+@container frame (max-width: 80em) { #side .find > :is(span, kbd) { display: none } html[data-frame=top] #side .find:not(.all, .new) { background: none; box-shadow: none } html[data-frame=top] #side .find:not(.all, .new)::before { content: none } html[data-frame=top] #side .find:not(.all, .new):hover { background: color-mix(in srgb, var(--hover-1) 70%, transparent) } }
 @container frame (max-width: 65em) { #nav button { padding-inline: .65em } html[data-frame=top] .logo { margin-right: .2em } html[data-frame=top] .logo img { content: url(../img/mark.png); width: 2.1em; height: 2.1em; filter: none } }
 @container frame (max-width: 84em) { html[data-frame=top] #side .foot .btn span { display: none } html[data-frame=top] #side .foot .btn { width: 2.25em; min-height: 2.25em; padding: 0 } html[data-frame=top] #side:has(.foot > *) #nav { gap: 0 } }
 @container frame (max-width: 65em) { html[data-frame=top] #side:has(.foot > *) #nav svg { display: none } }
@@ -136,7 +138,7 @@ html[data-layout=lobby] { --shade: radial-gradient(circle at 50% 45%, transparen
 .yours { display: flex; flex-direction: column; gap: clamp(.35em, 1.4cqh, .8em); min-height: 0 } .wear { flex: 0 1 7em; min-height: 3em; display: flex; align-items: center; gap: 1em; padding: .6em .9em; background: color-mix(in srgb, var(--card-1) 88%, transparent); border-radius: var(--r-card); box-shadow: inset 0 0 0 var(--card-lw, 0) var(--card-lc, transparent) } .wear:hover { background: var(--hover) }
 .wornbox { height: 100%; width: 4.4em; flex: none; display: grid; place-items: center; min-height: 0; color: var(--dim) } .wornbox > svg { width: 2em; height: 2em } .worn { position: relative; overflow: hidden; height: 100%; max-width: 100%; border-radius: 3px } .wornbox > .art { width: 100%; height: 88%; border-radius: 5px } .headbox { height: min(100%, 3.7em); aspect-ratio: 1; overflow: hidden; position: relative } .headbox .head { position: absolute; left: -50%; top: 0; width: 200%; height: 400%; image-rendering: pixelated }
 .stand { position: relative; min-width: 0 } .stand canvas { position: absolute; inset: 0 0 1.5% 0; width: 100%; height: 98.5%; cursor: grab; touch-action: none } .stand > i { position: absolute; left: 50%; bottom: 2%; width: min(24em, 92%); height: 4.6em; transform: translateX(-50%); border-radius: 50%; background: #2B1B45; box-shadow: 0 .6em 0 #140B24, 0 0 4em rgb(240 135 90 / .5) }
-.dock { align-self: end; display: flex; flex-direction: column; gap: .75em; min-width: 0; align-items: flex-end } .dock > * { width: 100% } .dock .acts { justify-content: flex-end } .dock .acts .btn { --fb: color-mix(in srgb, var(--card-1) 88%, transparent) }
+.dock { align-self: end; display: flex; flex-direction: column; gap: .75em; min-width: 0; align-items: flex-end } .dock > * { width: 100% } .dock .acts { justify-content: flex-end } .dock .acts .wide { flex: 1 } .dock .acts .btn { --fb: color-mix(in srgb, var(--card-1) 88%, transparent) }
 .which { position: relative; display: flex; align-items: center; gap: .8em; height: 7.6em; padding: .5em 1em; border-radius: var(--r-card); overflow: hidden; order: -1 } .which > .art { position: absolute; inset: 0 } .which > .art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(8 8 14 / .85), rgb(8 8 14 / .3)) } .which:hover > .art::after { background: linear-gradient(90deg, rgb(8 8 14 / .75), rgb(8 8 14 / .15)) } .which > .two { position: relative } .which .name { font-size: 1.5em } .which > svg { position: relative; color: #fff; width: 1.5em; height: 1.5em }
 .scene .dock .btn.huge { font-size: clamp(1.8em, 7cqh, 3em); min-height: 2.3em } .dock .huge svg { display: none }
 @container scene (max-width: 62em) { .yours, .dock { font-size: .92em } .wornbox { width: 3.8em } }

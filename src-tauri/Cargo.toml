@@ -1,6 +1,6 @@
 [package]
 name = "competent-launcher"
-version = "1.16.13"
+version = "1.17.13"
 edition = "2021"
 description = "Competent Launcher"
 
@@ -34,6 +34,7 @@ rusqlite = { version = "0.37", features = ["bundled"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_Security_Cryptography", "Win32_Foundation", "Win32_System_Threading", "Win32_System_Registry", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.62", features = ["Foundation", "Media_Control", "Storage_Streams"] }
 
 [profile.release]
 opt-level = 3

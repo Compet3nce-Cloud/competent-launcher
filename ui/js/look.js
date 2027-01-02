@@ -15,7 +15,7 @@ export const PARTS = {
 }
 /** Single colours. */
 export const COLORS = { accent: ['Accent', '4F8CFF'], 'style.danger': ['Danger', 'FF5C5C'], 'style.dimText': ['Dim text', '9A9AA8'], 'style.faintText': ['Faint text', '60606C'], 'style.line': ['Lines', '2A2A33'], 'style.scrollbar': ['Scrollbar', '7A7A88'], clientText: ['Text', 'FFFFFF'] }
-export { KINDS, pointer } from './more.js'
+export { KINDS } from './more.js'
 export const PICS = ['button', 'card', 'field', 'panel', 'selected', 'sidebar']
 const SHORT = { sidebar: 'side' }
 
