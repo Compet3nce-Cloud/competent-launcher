@@ -13,6 +13,7 @@ The client alone: [for 26.2](https://github.com/Compet3nce-Cloud/competent-clien
 
 ## What it does
 - **Instances** of your own, from Modrinth, from a file or from another launcher. Edit, duplicate, export and back them up.
+- **Versions of your own**: a jar that is in no list becomes an instance, with Fabric where that is possible.
 - **Add** mods, modpacks, resource packs, shaders and data packs from Modrinth, and keep them up to date.
 - **Mods that fit together**: one button brings all mods of an instance up to date, and when mods keep the game from starting, the launcher finds the versions that work together.
 - **Saved settings**: mod configs, the client's settings and Minecraft's own options go along into every instance you want.

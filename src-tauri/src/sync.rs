@@ -489,7 +489,7 @@ fn vanilla_part(i: &Instance, game: &Path, last: &mut Last) -> Result<bool> {
     if there.is_empty() {
         // Minecraft brings older options up to date itself, but not the other way round: an older version makes its own first
         let from: String = util::load_json::<Value>(&paths::saved().join("index.json")).ok().and_then(|v| v["vanilla"]["mc"].as_str().map(str::to_string)).unwrap_or_default();
-        if !here.is_empty() && !from.is_empty() && util::mc_cmp(&i.mc, &from).is_ge() {
+        if !here.is_empty() && !from.is_empty() && util::mc_cmp(i.near(), &from).is_ge() {
             util::copy(&hf, &tf)?;
             last.vanilla = here;
         }
@@ -508,7 +508,7 @@ fn vanilla_part(i: &Instance, game: &Path, last: &mut Last) -> Result<bool> {
     }
     if pulled {
         keep("vanilla")?;
-        let v = if first || newer { tv.clone().map(|t| (t, i.mc.clone())) } else { None };
+        let v = if first || newer { tv.clone().map(|t| (t, i.near().to_string())) } else { None };
         let mut s = String::new();
         if let Some(x) = v.as_ref().map(|x| x.0.clone()).or(hv) { s += &format!("version:{x}\n") }
         for (k, x) in &here { s += &format!("{k}:{x}\n") }

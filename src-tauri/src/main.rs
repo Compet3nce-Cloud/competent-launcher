@@ -4,6 +4,7 @@ mod account;
 mod background;
 mod client;
 mod content;
+mod custom;
 mod fonts;
 mod game;
 mod import;
@@ -120,6 +121,7 @@ async fn pick(app: AppHandle, kind: String, title: String, name: Option<String>,
         "skin" => d.add_filter("Skins", &["png"]),
         "video" => d.add_filter("Videos", &["mp4", "mkv", "webm", "mov", "avi", "wmv", "m4v", "ts", "flv", "mpg", "mpeg", "gif"]),
         "pack" | "pack-save" => d.add_filter("Modrinth modpack", &["mrpack"]),
+        "version" => d.add_filter("Minecraft version", &["jar", "json", "zip"]),
         "mod" => d.add_filter("Mods", &["jar"]),
         "zip" => d.add_filter("Packs", &["zip"]),
         "program" => d.add_filter("Program", &["exe"]),
@@ -157,6 +159,9 @@ fn inst_create(plan: instances::Create) -> u64 {
     let title = if plan.name.is_empty() { "New instance".to_string() } else { plan.name.clone() };
     task::start("create", title, None, move |t| async move { instances::create(&t, plan).await })
 }
+/// What a jar of one's own is, and which loaders go with it. base: the listed version to base it on, empty = the closest one.
+#[tauri::command]
+async fn version_look(path: PathBuf, base: String) -> R { say(custom::look(&path, &base).await) }
 #[tauri::command]
 async fn inst_edit(id: String, change: Map<String, Value>) -> R<()> { work(move || instances::edit(&id, &change)).await }
 #[tauri::command]
@@ -507,6 +512,9 @@ fn test_script(app: &AppHandle) {
 }
 
 fn main() {
+    // in front of Java, for an instance with a version of one's own: no window, only passing on
+    let mut a = std::env::args_os().skip(1);
+    if a.next().is_some_and(|x| x == custom::FLAG) { std::process::exit(custom::run(a.map(|x| x.to_string_lossy().into_owned()).collect())) }
     util::log(&format!("start {} {}", net::VERSION, std::env::consts::OS));
     // with panic = abort this is the only trace of a mistake
     std::panic::set_hook(Box::new(|i| util::log(&format!("broke: {i}"))));
@@ -515,7 +523,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             test_say, start_info, settings_patch, tasks, task_stop, window_ready, window_mini, window_max, window_cover, quit, spotify_now, spotify_do, spotify_open, update_look, update_install, open_url, open_folder, pick,
-            inst_list, inst_create, inst_edit, inst_delete, inst_duplicate, inst_export, inst_play, inst_kill, inst_state, modrinth_show,
+            inst_list, inst_create, version_look, inst_edit, inst_delete, inst_duplicate, inst_export, inst_play, inst_kill, inst_state, modrinth_show,
             client_versions, client_release, client_install, client_remove, client_get, client_set,
             content_list, content_toggle, content_remove, content_add, content_install, content_updates, content_projects, mods_check, mods_plan, mods_apply,
             worlds, world_delete, world_backup, servers, server_set, server_ping, logs, log_read, media_list, media_small, media_delete, media_rename, media_show,

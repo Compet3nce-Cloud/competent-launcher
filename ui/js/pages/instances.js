@@ -49,7 +49,7 @@ export function page(ctx) {
 	return h('div', last, bar, list)
 }
 
-export const chips = i => [h('span.chip', `${loaderName(i.loader)} ${i.mc}`), i.client && h('span.chip.client', { hint: 'Competent Client ' + i.client.version + (i.client.on ? '' : ', switched off') }, 'Client ' + i.client.version), i.missing && h('span.chip.bad', 'Folder missing')]
+export const chips = i => [h('span.chip', { hint: i.base && `Your own version, based on ${i.base}` }, `${loaderName(i.loader)} ${i.mc}`), i.client && h('span.chip.client', { hint: 'Competent Client ' + i.client.version + (i.client.on ? '' : ', switched off') }, 'Client ' + i.client.version), i.missing && h('span.chip.bad', 'Folder missing')]
 
 function card(i) {
 	const s = stateOf(i)

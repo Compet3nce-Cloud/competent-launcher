@@ -14,7 +14,7 @@ const NAME: &str = "Competent Look.zip";
 pub fn apply(i: &Instance) -> Result<()> {
     let g = i.folder()?;
     let to = g.join("resourcepacks").join(NAME);
-    let pack = if i.vanilla_look { make(&i.mc)? } else { None };
+    let pack = if i.vanilla_look { make(i.near())? } else { None };
     match &pack {
         Some(p) => if util::mtime(p) != util::mtime(&to) { util::copy(p, &to)? },
         None => { if !to.exists() { return Ok(()) } util::retry(|| fs::remove_file(&to))? }

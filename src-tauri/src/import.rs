@@ -141,6 +141,7 @@ pub fn detect(dir: &Path) -> Option<(String, String, String)> {
             return Some((mc.into(), "vanilla".into(), String::new()));
         }
     }
+    if let Some(x) = crate::custom::of(dir) { return Some(x) }
     if let Ok((d, l)) = modrinth_app::list() { if let Some(e) = l.into_iter().find(|e| d.join(&e.path) == dir) { return Some((e.mc, e.loader, e.loader_version)) } }
     // what the game wrote the last time
     let log = fs::read(dir.join("logs").join("latest.log")).ok()?;

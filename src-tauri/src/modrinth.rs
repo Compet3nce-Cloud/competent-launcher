@@ -11,7 +11,7 @@ fn api() -> String {
     "https://api.modrinth.com/v2".into()
 }
 
-fn meta() -> String {
+pub fn meta() -> String {
     #[cfg(feature = "devtest")]
     if let Ok(s) = std::env::var("COMPETENT_TEST_META") { return s }
     "https://launcher-meta.modrinth.com".into()
@@ -176,12 +176,27 @@ pub async fn minecraft() -> Result<Value> {
     Ok(Value::Array(v.as_array().into_iter().flatten().map(|x| json!({"id": x["version"], "kind": x["version_type"], "date": x["date"], "major": x["major"]})).collect()))
 }
 
-/// The Java a version of Minecraft needs (8, 17, 21...), when it is known.
-pub async fn java(mc: &str) -> Result<u32> {
-    let v = net::cached(&format!("{}/minecraft/v0/manifest.json", meta()), 3600).await?;
+/// The versions the Modrinth App can start.
+pub async fn manifest() -> Result<Value> { net::cached(&format!("{}/minecraft/v0/manifest.json", meta()), 3600).await }
+
+/// How one of them is started: its libraries, sounds, Java.
+pub async fn details(mc: &str) -> Result<Value> {
+    let v = manifest().await?;
     let url = v["versions"].as_array().into_iter().flatten().find(|x| x["id"] == mc).and_then(|x| x["url"].as_str()).ok_or_else(|| anyhow!("Minecraft {mc} is not known"))?;
-    Ok(net::cached(url, 30 * 86400).await?["javaVersion"]["majorVersion"].as_u64().unwrap_or(8) as u32)
+    net::cached(url, 30 * 86400).await
 }
+
+/// The Java a version of Minecraft needs (8, 17, 21...), when it is known.
+pub async fn java(mc: &str) -> Result<u32> { Ok(details(mc).await?["javaVersion"]["majorVersion"].as_u64().unwrap_or(8) as u32) }
+
+/// Whether Fabric has its table of names for this version, also one that is not in the app's list.
+pub async fn fabric_knows(mc: &str) -> Result<bool> {
+    let v = net::cached(&format!("{}/fabric/v0/manifest.json", meta()), 3600).await?;
+    Ok(v["gameVersions"].as_array().is_some_and(|l| l.iter().any(|g| g["id"] == mc)))
+}
+
+/// How a version of Fabric is started. The game's version stands in it as ${modrinth.gameVersion}.
+pub async fn fabric_profile(version: &str) -> Result<Value> { net::cached(&format!("{}/fabric/v0/versions/{}.json", meta(), part(version)?), 30 * 86400).await }
 
 /// The versions of a loader for a version of Minecraft, the newest first: [{id, stable}].
 pub async fn loaders(loader: &str, mc: &str) -> Result<Vec<(String, bool)>> {

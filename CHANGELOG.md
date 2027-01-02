@@ -2,6 +2,12 @@
 
 A big update raises the second number, a small one the third.
 
+## 1.20.13 - 2027-01-02
+- Versions that are not in the list: New instance > Import a jar takes the jar of any version, such as old ones, test versions and ones you changed. Also the zip or json that Mojang's test versions come as.
+- The launcher finds out which version it is and which listed one it is closest to. That one lends its libraries, sounds and Java, and you can pick another.
+- It shows which mod loaders go with the jar: Vanilla always, Fabric for the versions it knows, and why the others can't.
+- A jar that isn't a version, such as a mod, a server or an installer, is refused with the reason.
+
 ## 1.19.13 - 2027-01-02
 - Looks starts with a small launcher to click on: click a button, a card, the text or the navigation in it, and its settings open.
 - Accent colour, corners, font and size of everything are together on Looks > Basics.

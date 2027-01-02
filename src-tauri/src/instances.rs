@@ -1,6 +1,6 @@
 //! Instances. The Modrinth App makes them and starts them, in its own folders; here is what this launcher adds: making them out of
 //! a version or a modpack with one click, the client, what they share, names, groups, notes, icons.
-use crate::{client, content, fix, game, import, modrinth::{self, Version}, modrinth_app::{self, Entry}, net, paths, settings, sync::{self, Share}, task::{self, Task}, util, vanilla_look};
+use crate::{client, content, custom::{self, Custom}, fix, game, import, modrinth::{self, Version}, modrinth_app::{self, Entry}, net, paths, settings, sync::{self, Share}, task::{self, Task}, util, vanilla_look};
 use anyhow::{anyhow, bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -41,6 +41,8 @@ pub struct Instance {
     pub mc: String,
     pub loader: String,
     pub loader_version: String,
+    /// A version out of a jar of one's own.
+    pub custom: Option<Custom>,
     #[serde(skip)]
     pub name: String,
     #[serde(skip)]
@@ -79,6 +81,13 @@ pub struct Plan {
 impl Instance {
     pub fn ready(&self) -> bool { self.waiting.is_none() && self.entry.is_some() && !self.hidden }
     pub fn game(&self) -> Option<PathBuf> { self.entry.as_ref().map(|e| self.dir.join(&e.path)) }
+    /// The listed version it is or comes closest to.
+    pub fn near(&self) -> &str { self.custom.as_ref().map(|c| c.base.as_str()).unwrap_or(&self.mc) }
+    /// The version as the app has it; for the app, one of one's own is the listed one it is based on.
+    fn version_of(&mut self, e: &Entry) {
+        let (mc, l, v) = match &self.custom { Some(c) => (&c.id, &c.loader, &c.loader_version), None => (&e.mc, &e.loader, &e.loader_version) };
+        (self.mc, self.loader, self.loader_version) = (mc.clone(), l.clone(), v.clone());
+    }
     pub fn folder(&self) -> Result<PathBuf> {
         let g = self.game().ok_or_else(|| anyhow!("{} is not finished yet", self.name))?;
         if !g.is_dir() { bail!("The folder of {} is not there any more", self.name) }
@@ -91,7 +100,7 @@ impl Instance {
         let own = paths::instance(&self.id).join("icon.png");
         let icon = if self.icon && own.is_file() { Some(own) } else { e.and_then(|e| e.icon.clone()).map(PathBuf::from).filter(|p| p.is_file()) };
         json!({
-            "id": self.id, "name": self.name, "ownName": self.own_name, "path": g, "made": self.made, "mc": self.mc, "loader": self.loader, "loaderVersion": self.loader_version,
+            "id": self.id, "name": self.name, "ownName": self.own_name, "path": g, "made": self.made, "mc": self.mc, "loader": self.loader, "loaderVersion": self.loader_version, "base": self.custom.as_ref().map(|c| &c.base),
             "icon": icon, "iconTime": icon.as_deref().map(util::mtime), "group": self.group, "notes": self.notes, "favorite": self.favorite, "share": self.share, "vanillaLook": self.vanilla_look, "backup": self.backup,
             "created": e.map(|e| e.created), "lastPlayed": e.map(|e| e.last_played).unwrap_or(0).max(self.last_played), "played": e.map(|e| e.played * 1000).unwrap_or(0).max(self.played_ms), "launches": self.launches,
             "client": g.as_deref().and_then(client::installed), "live": g.as_deref().is_some_and(|g| sync::listens(&paths::client_dir(g))), "waiting": self.waiting.is_some(), "stage": e.map(|e| e.stage.clone()), "missing": g.as_deref().is_some_and(|g| !g.is_dir()),
@@ -128,9 +137,7 @@ pub fn list() -> Result<Vec<Instance>> {
     for e in entries {
         let mut i = known.remove(&e.path).unwrap_or_else(|| Instance { id: outside_id(&e.path), path: e.path.clone(), ..Default::default() });
         i.name = if i.own_name.is_empty() { e.name.clone() } else { i.own_name.clone() };
-        i.mc = e.mc.clone();
-        i.loader = e.loader.clone();
-        i.loader_version = e.loader_version.clone();
+        i.version_of(&e);
         i.entry = Some(e);
         i.dir = dir.clone();
         out.push(i);
@@ -196,6 +203,11 @@ pub struct Create {
     /// A modpack: a version on Modrinth, or a file.
     pub pack_version: Option<String>,
     pub pack_file: Option<PathBuf>,
+    /// A version out of a jar of one's own, and the listed one to base it on.
+    pub jar: Option<PathBuf>,
+    pub base: String,
+    /// What the version is called, when the jar doesn't say it.
+    pub jar_name: String,
 }
 
 const FASTER: [&str; 5] = ["entityculling", "ferrite-core", "immediatelyfast", "lithium", "sodium"];
@@ -205,8 +217,19 @@ pub async fn create(t: &Task, c: Create) -> Result<Value> {
     let before: Vec<String> = modrinth_app::list()?.1.into_iter().map(|e| e.id).collect();
     let d = paths::cache().join("packs");
     fs::create_dir_all(&d)?;
-    let (pack, title, mc, loader, loader_version, plan_mods);
+    let (pack, title, mut mc, mut loader, mut loader_version, plan_mods);
     let mut of = None;
+    let mut own = None;
+    let mut c = c;
+    if let Some(j) = &c.jar {
+        if c.name.trim().is_empty() { bail!("Give it a name first") }
+        t.status("Looking into the jar");
+        let r = custom::check(t, j, &c.jar_name, &c.base, if c.loader.is_empty() { "vanilla" } else { &c.loader }, &c.loader_version).await?;
+        // for the Modrinth App it is the listed version, without a loader
+        c.mc = r.custom.base.clone();
+        (c.loader, c.loader_version, c.client, c.faster) = ("vanilla".into(), String::new(), false, false);
+        own = Some(r);
+    }
     if c.pack_version.is_some() || c.pack_file.is_some() {
         let file = match (&c.pack_version, &c.pack_file) {
             (Some(v), _) => {
@@ -256,12 +279,16 @@ pub async fn create(t: &Task, c: Create) -> Result<Value> {
         plan_mods = true;
     }
     if c.client && loader != "fabric" { bail!("Competent Client needs Fabric, and this is {}", modrinth::name(&loader)) }
+    let folder = if here(&pack, &mc, &loader, &loader_version).await { modrinth_app::free(&title)? } else { String::new() };
+    if let Some(r) = &own {
+        if folder.is_empty() { bail!("A version of your own needs the Modrinth App 0.23 or newer, and Java {} in it. Start an instance with Minecraft {mc} once, then try again", modrinth::java(&mc).await?) }
+        (mc, loader, loader_version) = (r.custom.id.clone(), r.custom.loader.clone(), r.custom.loader_version.clone());
+    }
     let same = plan_mods && c.from.as_deref().is_some_and(|f| import::detect(f).is_some_and(|x| x.0 == mc && x.1 == loader));
     let mut take = c.take.clone();
     // mods only fit the version and loader they are for; import::mods finds others
     let other_mods = !same && plan_mods && loader != "vanilla" && take.iter().any(|x| x == "mods");
     if !same { take.retain(|x| x != "mods") }
-    let folder = if here(&pack, &mc, &loader, &loader_version).await { modrinth_app::free(&title)? } else { String::new() };
     let direct = !folder.is_empty();
     let id = paths::free_name(&paths::instances(), &title, "instance");
     let mut i = Instance {
@@ -269,13 +296,23 @@ pub async fn create(t: &Task, c: Create) -> Result<Value> {
         own_name: if !plan_mods && !c.name.trim().is_empty() && c.name.trim() != title { c.name.trim().chars().take(64).collect() } else { String::new() },
         // what was brought along on purpose counts more than what is saved
         saved_first: !take.iter().any(|x| x == "client" || x == "vanilla"),
-        vanilla_look: !c.client, mc, loader, loader_version, icon: false,
+        vanilla_look: !c.client, mc, loader, loader_version, icon: false, custom: own.as_ref().map(|r| r.custom.clone()),
         waiting: Some(Waiting { since: util::now(), before, name: title, pack: pack.clone(), folder, of, plan: Plan { client: c.client, from: c.from, take, mods: other_mods } }),
         ..Default::default()
     };
     if loader_off(&i) { i.share.client = false; i.share.cosmetics = false }
     if let Some(p) = &c.icon { i.icon = game::icon(p, &paths::instance(&id).join("icon.png")).is_ok() }
     i.save()?;
+    if let Some(r) = &own {
+        // everything for it is there before the app hears of it
+        let g = modrinth_app::profiles().join(&i.waiting.as_ref().unwrap().folder);
+        t.link(&id);
+        if let Err(e) = custom::prepare(t, &g, r).await {
+            let _ = fs::remove_dir_all(&g);
+            let _ = fs::remove_dir_all(paths::instance(&id));
+            return Err(e);
+        }
+    }
     t.link(&id);
     task::changed("instances");
     if direct { return build(t, &id).await }
@@ -381,7 +418,13 @@ async fn build_in(t: &Task, id: &str, i: Instance, w: &Waiting) -> Result<Value>
     task::blocking(move || unpack(&pack, &g2)).await?;
     t.check()?;
     if !file.is_file() { bail!("Stopped") }
-    modrinth_app::add(&modrinth_app::New { path: &w.folder, name: &w.name, mc: &i.mc, loader: &i.loader, loader_version: &i.loader_version, pack: w.of.as_ref().map(|x| (x.0.as_str(), x.1.as_str())) })?;
+    let (mc, loader, loader_version, wrapper) = match &i.custom {
+        // closed in the middle of it, and the jar may not have been copied yet
+        Some(_) if !g.join(custom::FOLDER).join("start.json").is_file() => bail!("It was not finished. Make it again"),
+        Some(c) => (c.base.as_str(), "vanilla", "", Some(custom::wrapper()?)),
+        None => (i.mc.as_str(), i.loader.as_str(), i.loader_version.as_str(), None),
+    };
+    modrinth_app::add(&modrinth_app::New { path: &w.folder, name: &w.name, mc, loader, loader_version, wrapper, pack: w.of.as_ref().map(|x| (x.0.as_str(), x.1.as_str())) })?;
     let e = find(w)?.ok_or_else(|| anyhow!("The instance is not in the list of the Modrinth App"))?;
     finish(t, i, e).await
 }
@@ -431,8 +474,7 @@ fn find(w: &Waiting) -> Result<Option<Entry>> {
 async fn finish(t: &Task, mut i: Instance, e: Entry) -> Result<Value> {
     let w = i.waiting.clone().unwrap_or_default();
     i.path = e.path.clone();
-    i.mc = e.mc.clone();
-    i.loader = e.loader.clone();
+    i.version_of(&e);
     i.entry = Some(e);
     i.dir = modrinth_app::profiles();
     i.name = w.name.clone();
@@ -484,7 +526,8 @@ pub async fn duplicate(t: &Task, id: &str, name: &str, mc: &str, loader: &str) -
     let take: Vec<String> = import::ALL.iter().map(|x| x.to_string()).collect();
     let c = Create {
         name: name.into(), mc: mc.into(), loader: loader.into(), loader_version: if same { i.loader_version.clone() } else { String::new() }, client: client::installed(&g).is_some() && !same,
-        share: Some(i.share), from: Some(g.clone()), take, icon: i.view()["icon"].as_str().map(PathBuf::from), ..Default::default()
+        share: Some(i.share), from: Some(g.clone()), take, icon: i.view()["icon"].as_str().map(PathBuf::from),
+        jar: i.custom.as_ref().filter(|_| same).map(|_| g.join(custom::FOLDER).join("client.jar")), base: i.custom.as_ref().map(|c| c.base.clone()).unwrap_or_default(), jar_name: if same { i.mc.clone() } else { String::new() }, ..Default::default()
     };
     create(t, c).await
 }
@@ -510,6 +553,7 @@ pub fn delete(id: &str) -> Result<bool> {
 /// The instance as a .mrpack to pass on: mods that are on Modrinth by address, everything else inside.
 pub async fn export(t: &Task, id: &str, to: &Path, take: &[String]) -> Result<()> {
     let i = get(id)?;
+    if i.custom.is_some() { bail!("A modpack can only be for a listed version of Minecraft, and {} is one of your own", i.mc) }
     let g = i.folder()?;
     t.status("Looking up the mods");
     let g2 = g.clone();
@@ -619,6 +663,7 @@ pub async fn play(t: &Task, id: &str, world: Option<String>, server: Option<Stri
         Ok(())
     }).await?;
     t.check()?;
+    if let Some(c) = &i.custom { custom::again(t, &g, &e.id, c).await? }
     t.status("Starting Minecraft");
     let now = util::now();
     modrinth_app::play(&e.id, world.as_deref(), server.as_deref())?;
@@ -628,8 +673,8 @@ pub async fn play(t: &Task, id: &str, world: Option<String>, server: Option<Stri
     i.last_played = now;
     i.save()?;
     task::changed("instances");
-    let first = modrinth_app::game_jar(&i.mc).is_none();
-    if first { task::emit("note", json!({"text": format!("The first start takes longer: Minecraft {} is downloaded.", i.mc)})) }
+    let first = modrinth_app::game_jar(i.near()).is_none();
+    if first { task::emit("note", json!({"text": format!("The first start takes longer: Minecraft {} is downloaded.", i.near())})) }
     watch(id.into(), g, now, first);
     Ok(Value::Null)
 }

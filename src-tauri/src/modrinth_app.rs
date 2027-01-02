@@ -125,6 +125,8 @@ pub struct New<'a> {
     pub loader_version: &'a str,
     /// The modpack on Modrinth it was made from: project and version.
     pub pack: Option<(&'a str, &'a str)>,
+    /// A command in front of Java, for a version of one's own (custom.rs).
+    pub wrapper: Option<String>,
 }
 
 /// A name for the folder of a new instance, as the app would choose it, that is neither in its list nor on the disk.
@@ -155,8 +157,19 @@ pub fn add(n: &New) -> Result<()> {
     t.execute("INSERT INTO instance_content_sets (id, instance_id, name, source_kind, status, game_version, loader, loader_version, created, modified) VALUES (?1, ?2, 'Default', ?3, 'available', ?4, ?5, ?6, ?7, ?7)",
         rusqlite::params![set, id, kind, n.mc, n.loader, Some(n.loader_version).filter(|v| !v.is_empty()), now])?;
     t.execute("INSERT INTO instance_links (instance_id, link_kind, modrinth_project_id, modrinth_version_id) VALUES (?1, ?2, ?3, ?4)", rusqlite::params![id, if n.pack.is_some() { kind } else { "unmanaged" }, n.pack.map(|p| p.0), n.pack.map(|p| p.1)])?;
-    t.execute("INSERT INTO instance_launch_overrides (instance_id, overrides) VALUES (?1, jsonb('{\"hooks\":{}}'))", [&id])?;
+    t.execute("INSERT INTO instance_launch_overrides (instance_id, overrides) VALUES (?1, jsonb(?2))", rusqlite::params![id, serde_json::json!({"hooks": n.wrapper.as_ref().map(|w| serde_json::json!({"wrapper": w})).unwrap_or(serde_json::json!({}))}).to_string()])?;
     t.commit().context("The instance could not be added to the list of the Modrinth App")
+}
+
+/// Tells the app where the program in front of Java is now. Only for an instance with a version of one's own, and only when it moved.
+pub fn set_wrapper(id: &str, w: &str) -> Result<()> {
+    let f = home().join("app.db");
+    let c = Connection::open_with_flags(&f, OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX).context("The list of the Modrinth App can't be opened")?;
+    c.busy_timeout(std::time::Duration::from_secs(15))?;
+    c.execute("UPDATE instance_launch_overrides SET overrides = jsonb_set(overrides, '$.hooks.wrapper', ?2) WHERE instance_id = ?1 AND json_extract(overrides, '$.hooks.wrapper') IS NOT ?2", [id, w])?;
+    let now: Option<String> = c.query_row("SELECT json_extract(overrides, '$.hooks.wrapper') FROM instance_launch_overrides WHERE instance_id = ?1", [id], |r| r.get(0)).context("The Modrinth App doesn't know this instance")?;
+    if now.as_deref() != Some(w) { bail!("The Modrinth App could not be told how to start this version") }
+    Ok(())
 }
 
 /// The loader's name as Modrinth writes it in searches.

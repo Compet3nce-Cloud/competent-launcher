@@ -43,7 +43,7 @@ export function actions(i, o = {}) {
 	return [
 		!o.here && { text: 'Open', icon: 'box', do: () => go('instance', i.id) },
 		{ text: 'Duplicate', icon: 'copy', off: i.waiting, do: () => duplicate(i) },
-		{ text: 'Export as a modpack', icon: 'upload', off: i.waiting, do: () => exportPack(i) },
+		{ text: 'Export as a modpack', icon: 'upload', off: i.waiting || !!i.base && 'Modpacks only go with listed versions', do: () => exportPack(i) },
 		{ text: i.favorite ? 'Remove from favourites' : 'Favourite', icon: 'star', do: () => call('inst_edit', { id: i.id, change: { favorite: !i.favorite } }) },
 		i.loader !== 'vanilla' && { text: 'Fix the mods', icon: 'wand', off: i.waiting || i.missing || live && 'Close the game first', do: () => fix(i.id) },
 		{ text: 'Folder', icon: 'folder', off: i.waiting, do: () => call('open_folder', { id: i.id, sub: '' }) },
@@ -108,7 +108,9 @@ export const versions = () => minecraft ||= call('minecraft_versions').catch(e =
 let clients
 export const clientVersions = () => clients ||= call('client_versions').catch(() => { clients = null; return ['26.2', '1.21.11'] })
 async function versionList(now, snapshots) {
-	const [all, c] = await Promise.all([versions(), clientVersions()])
+	const [l, c] = await Promise.all([versions(), clientVersions()]), all = [...l]
+	// one of one's own is in no list
+	if (now && !all.some(v => v.id === now)) all.unshift({ id: now, kind: 'your own' })
 	return all.filter(v => v.kind === 'release' || v.id === now || snapshots && v.kind === 'snapshot').map(v => [v.id, v.id, c.includes(v.id) ? 'Client' : v.kind === 'release' ? '' : v.kind])
 }
 
@@ -126,7 +128,7 @@ export async function create(o = {}) {
 		const [f] = await call('pick', { kind: 'pack', title: 'Pick a modpack' }).catch(e => { oops(e); return [] })
 		if (f) { close(); create({ file: f }) } else { close(); create() }
 	}, { wide: true })
-	const plan = { name: '', mc: '', loader: 'fabric', loaderVersion: '', icon: null, client: store.get('create.client', true), faster: store.get('create.faster', true), from: null, take: [] }
+	const plan = { name: '', mc: '', loader: 'fabric', loaderVersion: '', icon: null, client: store.get('create.client', true), faster: store.get('create.faster', true), from: null, take: [], jar: null, base: '' }
 	let wish = plan.client
 	const take = new Set(['client', 'configs', 'mods', 'resourcepacks', 'servers', 'shaderpacks', 'vanilla'])
 	let from = null
@@ -142,8 +144,8 @@ export async function create(o = {}) {
 	})
 	const suggested = () => { const base = (plan.client && ok() ? 'Competent ' : LOADERS[plan.loader] + ' ') + plan.mc; let n = base, i = 2; while (store.instances.some(x => x.name === n)) n = `${base} (${i++})`; return n }
 	const known = await clientVersions()
-	const ok = () => plan.loader === 'fabric' && known.includes(plan.mc)
-	const why = () => !known.includes(plan.mc) ? `There is no client for Minecraft ${plan.mc || '…'} yet. It exists for ${known.join(', ')}.` : plan.loader !== 'fabric' ? 'The client needs Fabric.' : null
+	const ok = () => !plan.jar && plan.loader === 'fabric' && known.includes(plan.mc)
+	const why = () => plan.jar ? 'It only goes with listed versions.' : !known.includes(plan.mc) ? `There is no client for Minecraft ${plan.mc || '…'} yet. It exists for ${known.join(', ')}.` : plan.loader !== 'fabric' ? 'The client needs Fabric.' : null
 
 	// icon and name, which every kind has
 	const pic = h('button.iconpick.mv', { type: 'button', hint: 'Icon' })
@@ -156,7 +158,7 @@ export async function create(o = {}) {
 		const w = why(), on = wish && !w
 		plan.client = on
 		fill(clientBox, row('Competent Client', w || 'The newest version is installed and kept up to date.', toggle(on, v => { plan.client = wish = v; store.set({ 'create.client': v }); hint() }, { off: !!w, label: 'Competent Client' })),
-			how === 'custom' && row('Performance mods', plan.loader === 'vanilla' ? 'They need a mod loader.' : 'Entity Culling, FerriteCore, ImmediatelyFast, Lithium and Sodium, where they exist for this version.', toggle(plan.faster && plan.loader !== 'vanilla', v => { plan.faster = v; store.set({ 'create.faster': v }) }, { off: plan.loader === 'vanilla', label: 'Performance mods' })))
+			how === 'custom' && row('Performance mods', plan.jar ? 'They are only picked for listed versions. Add mods by hand later.' : plan.loader === 'vanilla' ? 'They need a mod loader.' : 'Entity Culling, FerriteCore, ImmediatelyFast, Lithium and Sodium, where they exist for this version.', toggle(plan.faster && plan.loader !== 'vanilla' && !plan.jar, v => { plan.faster = v; store.set({ 'create.faster': v }) }, { off: plan.loader === 'vanilla' || !!plan.jar, label: 'Performance mods' })))
 	}
 	const hint = () => { if (how === 'custom') name.input.placeholder = plan.mc ? suggested() : 'Name' }
 	const drawFrom = list => {
@@ -180,18 +182,50 @@ export async function create(o = {}) {
 		fill(box, h('div.bar', { style: { 'margin-top': '.9em', 'flex-wrap': 'nowrap' } }, pic, h('div.grow', name)), h('label', 'Version of Minecraft'), versionBox, h('label', 'Mod loader'), loaderBox, h('label', 'Extras'), h('div.rows', clientBox, fromBox))
 		let snaps = false
 		const pick = choose(() => versionList(plan.mc, snaps), plan.mc, v => { plan.mc = v; loaders() })
-		fill(versionBox, pick, h('span.grow'), h('span.dim', 'Snapshots'), toggle(false, v => { snaps = v }, { label: 'Snapshots' }))
+		const listed = () => fill(versionBox, pick, btn({ text: 'Import a jar', icon: 'upload', hint: 'A version that is not in the list' }, importJar), h('span.grow'), h('span.dim', 'Snapshots'), toggle(snaps, v => { snaps = v }, { label: 'Snapshots' }))
+		// a version out of a jar: what it is, what it is based on, and which loaders go with it
+		let own = null
+		async function importJar() {
+			const [f] = await call('pick', { kind: 'version', title: 'Pick the jar of a version, or the zip or json it came with' })
+			if (f) await inspect(f, '')
+		}
+		async function inspect(f, base) {
+			// one that came without its jar is downloaded now
+			if (!own) fill(versionBox, wait('Looking into it'))
+			const x = await call('version_look', { path: f, base }).catch(e => { if (!own) listed(); throw e })
+			if (how !== 'custom' || !box.isConnected) return
+			if (x.same) { leave(x.same); return toast(`This is Minecraft ${x.same} itself, so it was picked from the list. Every mod loader goes with it.`) }
+			own = x
+			Object.assign(plan, { jar: f, base: x.base, mc: x.id })
+			if (!x.loaders[plan.loader]?.ok) plan.loader = 'vanilla'
+			const on = choose(async () => (await versions()).map(v => [v.id, v.id, v.kind === 'release' ? '' : v.kind]), x.base, v => { inspect(f, v).catch(e => { oops(e); on.set(own.base) }) }, { label: 'Based on', text: x.base })
+			fill(versionBox, h('div.rows', { style: { width: '100%' } },
+				row(x.id, x.file, btn({ icon: 'x', kind: 'bare', hint: 'Back to the list' }, () => leave())),
+				row('Based on', x.problem ? h('span.bad', x.problem + '.') : x.sure ? 'The closest listed version. It lends its libraries, sounds and Java.' : 'Only a guess: the jar doesn’t say how old it is. Pick the listed version closest to it.', on)))
+			loaders()
+		}
+		function leave(mc) {
+			own = null
+			Object.assign(plan, { jar: null, base: '', mc: mc || known[0] || '' })
+			pick.set(plan.mc, [[plan.mc, plan.mc]])
+			pick.set(plan.mc, () => versionList(plan.mc, snaps))
+			pick.querySelector('span').textContent = plan.mc
+			listed()
+			loaders()
+		}
+		listed()
 		const loaders = async () => {
 			drawClient()
 			hint()
 			if (from) drawFrom([])
 			let list = []
 			const mc = plan.mc, l = plan.loader
-			const version = choose(async () => { const v = await call('loader_versions', { loader: l, mc }); return [['', 'Newest stable'], ...v.map(([id, stable]) => [id, id, stable ? '' : 'beta'])] }, '', v => { plan.loaderVersion = v }, { text: 'Newest stable', off: l === 'vanilla' })
+			const version = choose(async () => { const v = await call('loader_versions', { loader: l, mc: plan.base || mc }); return [['', 'Newest stable'], ...v.map(([id, stable]) => [id, id, stable ? '' : 'beta'])] }, '', v => { plan.loaderVersion = v }, { text: 'Newest stable', off: l === 'vanilla' })
 			plan.loaderVersion = ''
-			const seg = segments(Object.entries(LOADERS).map(([k, t]) => [k, t]), l, v => { plan.loader = v; loaders() })
-			fill(loaderBox, h('div.bar', { style: { margin: 0 } }, seg, h('span.grow'), version), h('small.bad', { hidden: true }))
-			go_.disabled = !mc
+			const seg = segments(Object.entries(LOADERS).map(([k, t]) => [k, t, null, own && !own.loaders[k].ok && own.loaders[k].why]), l, v => { plan.loader = v; loaders() })
+			fill(loaderBox, h('div.bar', { style: { margin: 0 } }, seg, h('span.grow'), version), h('small.bad', { hidden: true }), own && h('small.dim.loaderwhy', { style: { display: 'block', 'margin-top': '.5em' } }, Object.entries(own.loaders).filter(([, x]) => !x.ok).map(([, x]) => h('div', x.why))))
+			go_.disabled = !mc || !!own?.problem
+			if (own) return
 			if (l === 'vanilla' || !mc) return
 			try { list = await call('loader_versions', { loader: l, mc }) } catch { return }
 			if (plan.mc !== mc || plan.loader !== l || !loaderBox.isConnected) return

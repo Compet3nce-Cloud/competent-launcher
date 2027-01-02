@@ -13,7 +13,7 @@ if not c.execute("SELECT 1 FROM sqlite_master WHERE name='instances'").fetchone(
     CREATE TABLE instance_content_sets(id TEXT PRIMARY KEY,instance_id TEXT,name TEXT,source_kind TEXT,status TEXT,game_version TEXT,loader TEXT,loader_version TEXT,created INT,modified INT);
     CREATE TABLE instance_links(instance_id TEXT,modrinth_project_id TEXT,modrinth_version_id TEXT);""")
 if c.execute("SELECT 1 FROM sqlite_master WHERE name='app_metadata'").fetchone(): # an app of today, with the Java for 26.2 only
-    c.execute("INSERT OR REPLACE INTO app_metadata(key,value,updated_at) VALUES('app_version','0.25.0',1)"); c.execute("INSERT INTO java_versions VALUES(25,'25.0.1','x86_64',?)", (sys.executable,))
+    c.execute("INSERT OR REPLACE INTO app_metadata(key,value,updated_at) VALUES('app_version','0.25.0',1)"); c.execute("INSERT INTO java_versions VALUES(8,'1.8.0','x86_64',?)", (sys.executable,)); c.execute("INSERT INTO java_versions VALUES(17,'17.0.1','x86_64',?)", (sys.executable,)); c.execute("INSERT INTO java_versions VALUES(25,'25.0.1','x86_64',?)", (sys.executable,))
 c.commit()
 for t in ('instances','instance_content_sets','instance_links'):
     print(t,[(r[1],r[2],r[3],r[4]) for r in c.execute(f'PRAGMA table_info({t})')])
