@@ -176,6 +176,13 @@ pub async fn minecraft() -> Result<Value> {
     Ok(Value::Array(v.as_array().into_iter().flatten().map(|x| json!({"id": x["version"], "kind": x["version_type"], "date": x["date"], "major": x["major"]})).collect()))
 }
 
+/// The Java a version of Minecraft needs (8, 17, 21...), when it is known.
+pub async fn java(mc: &str) -> Result<u32> {
+    let v = net::cached(&format!("{}/minecraft/v0/manifest.json", meta()), 3600).await?;
+    let url = v["versions"].as_array().into_iter().flatten().find(|x| x["id"] == mc).and_then(|x| x["url"].as_str()).ok_or_else(|| anyhow!("Minecraft {mc} is not known"))?;
+    Ok(net::cached(url, 30 * 86400).await?["javaVersion"]["majorVersion"].as_u64().unwrap_or(8) as u32)
+}
+
 /// The versions of a loader for a version of Minecraft, the newest first: [{id, stable}].
 pub async fn loaders(loader: &str, mc: &str) -> Result<Vec<(String, bool)>> {
     let word = match loader { "neoforge" => "neo", "fabric" | "quilt" | "forge" => loader, _ => return Ok(vec![]) };

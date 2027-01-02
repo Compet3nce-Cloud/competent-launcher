@@ -2,6 +2,12 @@
 
 A big update raises the second number, a small one the third.
 
+## 1.16.13 - 2027-01-02
+- New instances are made by the launcher itself: the Modrinth App doesn't open and doesn't ask anything. Only when it has no Java yet for that version of Minecraft, or a modpack has files from unusual places, the app still makes it. Minecraft itself is downloaded at the first start.
+- Scrolling through mods is smooth, in an instance and while browsing Modrinth.
+- No black bar behind choices and tabs, such as the mod loader.
+- The icon in the taskbar has round corners.
+
 ## 1.16.12 - 2027-01-01
 - New page Button types: every type of button has its own style, shape, colours, outline and size. Navigation, Play, main buttons, delete, symbols, quiet buttons, choices and tabs, value pickers, menus, the settings list, search, back and forward, and the buttons of the window.
 - Buttons: 4 new styles (Bevel, Dashed, Double, Gradient), 4 new shapes (Arrow, Bubble, Hexagon, Ticket), size, shadow, letters, and the edge under the mouse.

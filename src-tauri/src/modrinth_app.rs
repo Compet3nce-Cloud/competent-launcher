@@ -1,8 +1,9 @@
 //! The Modrinth App starts the game, with the account that is signed in there.
 //!
 //! What is used of it is what it offers to others: opening a .mrpack makes an instance, and the address
-//! modrinth://launch/instance/<id> (the one in its own desktop shortcuts) starts one. Its database is only read, and only the
-//! tables that list its instances; accounts are never looked at.
+//! modrinth://launch/instance/<id> (the one in its own desktop shortcuts) starts one. Of its database only the tables that list
+//! its instances are read, and one thing is written: a new instance is added to that list, so that the app doesn't have to be
+//! opened for it. What is there is never changed, and accounts are never looked at.
 use crate::{background, paths, settings, util};
 use anyhow::{bail, Context, Result};
 use rusqlite::{Connection, OpenFlags};
@@ -97,6 +98,65 @@ pub fn list() -> Result<(PathBuf, Vec<Entry>)> {
     let mut q = c.prepare(sql).context("The list of the Modrinth App can't be read")?;
     let list = q.query_map([], row)?.collect::<rusqlite::Result<Vec<_>>>().context("The list of the Modrinth App can't be read")?;
     Ok((dir, list))
+}
+
+/// The first version whose start fetches the files of Minecraft that are missing, and whose list looks as it is written here.
+const ADDS: [u32; 3] = [0, 23, 0];
+
+/// Whether an instance for this Java can be put into the app's list. If not, the app has to make it itself, from a pack.
+pub fn takes(java: u32) -> bool {
+    let ask = || -> Result<bool> {
+        let c = database()?;
+        let v: String = c.query_row("SELECT value FROM app_metadata WHERE key = 'app_version'", [], |r| r.get(0))?;
+        if util::numbers(&v).is_none_or(|n| n < ADDS) { return Ok(false) }
+        for t in ["instances", "instance_content_sets", "instance_links", "instance_launch_overrides", "instance_sync_preferences", "sync_feature_settings"] { if !has(&c, t) { return Ok(false) } }
+        // Java comes with the first instance that the app makes for it
+        let path: String = c.query_row("SELECT path FROM java_versions WHERE major_version = ?1", [java], |r| r.get(0))?;
+        Ok(Path::new(&path).is_file())
+    };
+    ask().unwrap_or(false)
+}
+
+pub struct New<'a> {
+    pub path: &'a str,
+    pub name: &'a str,
+    pub mc: &'a str,
+    pub loader: &'a str,
+    pub loader_version: &'a str,
+    /// The modpack on Modrinth it was made from: project and version.
+    pub pack: Option<(&'a str, &'a str)>,
+}
+
+/// A name for the folder of a new instance, as the app would choose it, that is neither in its list nor on the disk.
+pub fn free(name: &str) -> Result<String> {
+    let (dir, list) = list()?;
+    let base: String = name.chars().map(|c| if c.is_control() || "/\\?*:'\"|<>!".contains(c) { '_' } else { c }).collect();
+    let base = base.trim().trim_end_matches(['.', ' ']);
+    let low = base.to_lowercase();
+    let device = matches!(low.split('.').next().unwrap_or(""), "con" | "prn" | "aux" | "nul") || low.len() == 4 && (low.starts_with("com") || low.starts_with("lpt"));
+    let base = if base.is_empty() || device { format!("Instance {base}").trim().to_string() } else { base.to_string() };
+    let taken = |n: &str| dir.join(n).exists() || list.iter().any(|e| e.path.eq_ignore_ascii_case(n));
+    Ok(if taken(&base) { (1..).map(|i| format!("{base} ({i})")).find(|n| !taken(n)).unwrap() } else { base })
+}
+
+/// Puts an instance into the app's list, all of it or nothing. Its folder is there by then. The same as the app's own create_instance.
+pub fn add(n: &New) -> Result<()> {
+    let f = home().join("app.db");
+    let mut c = Connection::open_with_flags(&f, OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX).context("The list of the Modrinth App can't be opened")?;
+    c.busy_timeout(std::time::Duration::from_secs(15))?;
+    c.pragma_update(None, "foreign_keys", true)?;
+    let t = c.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let uuid = || { let mut b: [u8; 16] = rand::random(); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; let h = util::hex(&b); format!("{}-{}-{}-{}-{}", &h[..8], &h[8..12], &h[12..16], &h[16..20], &h[20..]) };
+    let (id, set, now) = (format!("local:{}", uuid()), format!("content-set:{}", uuid()), util::now() / 1000);
+    let kind = if n.pack.is_some() { "modrinth_modpack" } else { "local" };
+    t.execute("INSERT INTO instances (id, path, applied_content_set_id, install_stage, launcher_feature_version, update_channel, name, created, modified, submitted_time_played, recent_time_played)
+        VALUES (?1, ?2, ?3, 'installed', 'migrated_launch_hooks', 'release', ?4, ?5, ?5, 0, 0)", rusqlite::params![id, n.path, set, n.name, now])?;
+    t.execute("INSERT INTO instance_sync_preferences (instance_id, feature, enabled) SELECT ?1, feature, new_instance_default FROM sync_feature_settings", [&id])?;
+    t.execute("INSERT INTO instance_content_sets (id, instance_id, name, source_kind, status, game_version, loader, loader_version, created, modified) VALUES (?1, ?2, 'Default', ?3, 'available', ?4, ?5, ?6, ?7, ?7)",
+        rusqlite::params![set, id, kind, n.mc, n.loader, Some(n.loader_version).filter(|v| !v.is_empty()), now])?;
+    t.execute("INSERT INTO instance_links (instance_id, link_kind, modrinth_project_id, modrinth_version_id) VALUES (?1, ?2, ?3, ?4)", rusqlite::params![id, if n.pack.is_some() { kind } else { "unmanaged" }, n.pack.map(|p| p.0), n.pack.map(|p| p.1)])?;
+    t.execute("INSERT INTO instance_launch_overrides (instance_id, overrides) VALUES (?1, jsonb('{\"hooks\":{}}'))", [&id])?;
+    t.commit().context("The instance could not be added to the list of the Modrinth App")
 }
 
 /// The loader's name as Modrinth writes it in searches.

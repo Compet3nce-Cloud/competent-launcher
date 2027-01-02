@@ -239,6 +239,18 @@ addEventListener('keydown', e => {
 	if (k === 'Ctrl+F') page.querySelector('.field input')?.focus()
 })
 addEventListener('contextmenu', e => { if (!['INPUT', 'TEXTAREA'].includes(e.target.tagName) && !getSelection().toString()) e.preventDefault() })
+// something see-through lies over the page while it scrolls, until the mouse is moved or pressed (css/app.css)
+const shield = h('div', { id: 'shield' })
+let rolled, wheeled = 0
+const bare = () => { clearTimeout(rolled); shield.remove() }
+page.addEventListener('wheel', () => { wheeled = performance.now() }, { passive: true })
+page.addEventListener('scroll', () => {
+	if (performance.now() - wheeled > 400) return
+	if (!shield.isConnected) { shield.style.height = page.scrollHeight + 'px'; page.append(shield) }
+	clearTimeout(rolled)
+	rolled = setTimeout(bare, 120)
+}, { passive: true })
+shield.addEventListener('pointermove', e => { if (e.movementX || e.movementY) bare() })
 addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault() }, { passive: false })
 document.addEventListener('dragstart', e => e.preventDefault())
 

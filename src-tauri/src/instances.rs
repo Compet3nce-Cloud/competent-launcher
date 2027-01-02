@@ -58,6 +58,10 @@ pub struct Waiting {
     /// The name the Modrinth App will give it.
     pub name: String,
     pub pack: PathBuf,
+    /// Made here, in this folder of profiles/; empty = the Modrinth App makes it.
+    pub folder: String,
+    /// The modpack on Modrinth: project and version.
+    pub of: Option<(String, String)>,
     pub plan: Plan,
 }
 
@@ -202,11 +206,13 @@ pub async fn create(t: &Task, c: Create) -> Result<Value> {
     let d = paths::cache().join("packs");
     fs::create_dir_all(&d)?;
     let (pack, title, mc, loader, loader_version, plan_mods);
+    let mut of = None;
     if c.pack_version.is_some() || c.pack_file.is_some() {
         let file = match (&c.pack_version, &c.pack_file) {
             (Some(v), _) => {
                 t.status("Downloading the modpack");
                 let v = modrinth::version(v).await?;
+                of = Some((v.project_id.clone(), v.id.clone()));
                 let f = v.file()?;
                 let to = d.join(&f.filename);
                 net::download(t, &f.url, &to, &f.check(), (0.0, 1.0)).await?;
@@ -255,6 +261,8 @@ pub async fn create(t: &Task, c: Create) -> Result<Value> {
     // mods only fit the version and loader they are for; import::mods finds others
     let other_mods = !same && plan_mods && loader != "vanilla" && take.iter().any(|x| x == "mods");
     if !same { take.retain(|x| x != "mods") }
+    let folder = if here(&pack, &mc, &loader, &loader_version).await { modrinth_app::free(&title)? } else { String::new() };
+    let direct = !folder.is_empty();
     let id = paths::free_name(&paths::instances(), &title, "instance");
     let mut i = Instance {
         id: id.clone(), made: true, share: c.share.unwrap_or_else(|| sync::standard(!plan_mods, &loader)),
@@ -262,7 +270,7 @@ pub async fn create(t: &Task, c: Create) -> Result<Value> {
         // what was brought along on purpose counts more than what is saved
         saved_first: !take.iter().any(|x| x == "client" || x == "vanilla"),
         vanilla_look: !c.client, mc, loader, loader_version, icon: false,
-        waiting: Some(Waiting { since: util::now(), before, name: title, pack: pack.clone(), plan: Plan { client: c.client, from: c.from, take, mods: other_mods } }),
+        waiting: Some(Waiting { since: util::now(), before, name: title, pack: pack.clone(), folder, of, plan: Plan { client: c.client, from: c.from, take, mods: other_mods } }),
         ..Default::default()
     };
     if loader_off(&i) { i.share.client = false; i.share.cosmetics = false }
@@ -270,6 +278,7 @@ pub async fn create(t: &Task, c: Create) -> Result<Value> {
     i.save()?;
     t.link(&id);
     task::changed("instances");
+    if direct { return build(t, &id).await }
     modrinth_app::open_pack(&pack).inspect_err(|_| { let _ = fs::remove_dir_all(paths::instance(&id)); })?;
     settle(t, &id).await
 }
@@ -308,6 +317,91 @@ pub fn write_pack(to: &Path, name: &str, mc: &str, loader: &str, loader_version:
     Ok(())
 }
 
+// ---------- without the Modrinth App ----------
+
+/// Where a modpack may get its files from, by the rules of its format.
+const FROM: [&str; 4] = ["cdn.modrinth.com", "github.com", "gitlab.com", "raw.githubusercontent.com"];
+
+fn allowed(u: &str) -> bool {
+    #[cfg(feature = "devtest")]
+    if std::env::var("COMPETENT_TEST_API").is_ok_and(|a| u.starts_with(&a)) { return true }
+    url::Url::parse(u).is_ok_and(|u| u.scheme() == "https" && u.host_str().is_some_and(|h| FROM.contains(&h)))
+}
+
+/// Whether the launcher can make this one itself. Whatever is unusual is left to the Modrinth App.
+async fn here(pack: &Path, mc: &str, loader: &str, loader_version: &str) -> bool {
+    let Ok(java) = modrinth::java(mc).await else { return false };
+    // the app only finds a loader by the exact name it has for it
+    if loader != "vanilla" && !modrinth::loaders(loader, mc).await.is_ok_and(|l| l.iter().any(|x| x.0 == loader_version)) { return false }
+    let fine = pack_index(pack).is_ok_and(|x| x["files"].as_array().into_iter().flatten().all(|f| f["hashes"]["sha512"].is_string() && f["downloads"].as_array().is_some_and(|d| d.iter().any(|u| u.as_str().is_some_and(allowed)))));
+    let yes = fine && modrinth_app::takes(java);
+    util::log(&format!("new instance: {}", if yes { "made here" } else { "made by the Modrinth App" }));
+    yes
+}
+
+/// Makes the folder of an instance out of its pack, and then puts it into the list of the Modrinth App: until then the app doesn't know it.
+async fn build(t: &Task, id: &str) -> Result<Value> {
+    let i: Instance = util::load_json(&paths::instance(id).join("instance.json"))?;
+    let w = i.waiting.clone().filter(|w| !w.folder.is_empty()).ok_or_else(|| anyhow!("Stopped"))?;
+    let r = build_in(t, id, i, &w).await;
+    // one that could not be made leaves nothing behind, unless the app has it already
+    if r.is_err() && matches!(find(&w), Ok(None)) {
+        let _ = fs::remove_dir_all(modrinth_app::profiles().join(&w.folder));
+        let _ = fs::remove_dir_all(paths::instance(id));
+        task::changed("instances");
+    }
+    r
+}
+
+async fn build_in(t: &Task, id: &str, i: Instance, w: &Waiting) -> Result<Value> {
+    let file = paths::instance(id).join("instance.json");
+    let g = modrinth_app::profiles().join(&w.folder);
+    fs::create_dir_all(&g)?;
+    let idx = pack_index(&w.pack)?;
+    let files: Vec<Value> = idx["files"].as_array().into_iter().flatten().filter(|f| f["env"]["client"] != "unsupported").cloned().collect();
+    let (all, done) = (files.len().max(1) as f32, std::sync::atomic::AtomicUsize::new(0));
+    if !files.is_empty() { t.status("Downloading the mods") }
+    {
+        use futures_util::{StreamExt, TryStreamExt};
+        let (g, done, file) = (&g, &done, &file);
+        futures_util::stream::iter(files).map(|f: Value| async move {
+            // deleted meanwhile
+            if !file.is_file() { bail!("Stopped") }
+            let to = f["path"].as_str().and_then(|p| paths::inside(g, p)).ok_or_else(|| anyhow!("This modpack wants to write outside of its folder"))?;
+            let url = f["downloads"].as_array().into_iter().flatten().filter_map(Value::as_str).find(|u| allowed(u)).ok_or_else(|| anyhow!("This modpack has a file from an unknown place"))?;
+            let c = net::Check { size: f["fileSize"].as_u64(), sha512: f["hashes"]["sha512"].as_str().map(str::to_string), ..Default::default() };
+            let at = || done.load(std::sync::atomic::Ordering::Relaxed) as f32 / all;
+            net::download(t, url, &to, &c, (at(), 0.0)).await?;
+            done.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            t.progress(at());
+            Ok(())
+        }).buffer_unordered(6).try_collect::<Vec<()>>().await?;
+    }
+    let (pack, g2) = (w.pack.clone(), g.clone());
+    task::blocking(move || unpack(&pack, &g2)).await?;
+    t.check()?;
+    if !file.is_file() { bail!("Stopped") }
+    modrinth_app::add(&modrinth_app::New { path: &w.folder, name: &w.name, mc: &i.mc, loader: &i.loader, loader_version: &i.loader_version, pack: w.of.as_ref().map(|x| (x.0.as_str(), x.1.as_str())) })?;
+    let e = find(w)?.ok_or_else(|| anyhow!("The instance is not in the list of the Modrinth App"))?;
+    finish(t, i, e).await
+}
+
+/// The files that are in a pack itself; those for clients only win.
+fn unpack(pack: &Path, to: &Path) -> Result<()> {
+    let mut z = zip::ZipArchive::new(fs::File::open(pack)?)?;
+    for top in ["overrides/", "client-overrides/"] {
+        for n in 0..z.len() {
+            let mut e = z.by_index(n)?;
+            let name = e.name().replace('\\', "/");
+            let Some(rel) = name.strip_prefix(top).filter(|r| !r.is_empty() && !r.ends_with('/')) else { continue };
+            let p = paths::inside(to, rel).ok_or_else(|| anyhow!("This modpack wants to write outside of its folder"))?;
+            if let Some(d) = p.parent() { fs::create_dir_all(d)? }
+            std::io::copy(&mut e, &mut fs::File::create(&p)?)?;
+        }
+    }
+    Ok(())
+}
+
 /// Waits until the Modrinth App has made the instance, then does the rest.
 async fn settle(t: &Task, id: &str) -> Result<Value> {
     t.status("Waiting for the Modrinth App (it may ask you to confirm)");
@@ -327,6 +421,7 @@ async fn settle(t: &Task, id: &str) -> Result<Value> {
 
 /// The instance that came out of a pack: a new one, the one with the right name first.
 fn find(w: &Waiting) -> Result<Option<Entry>> {
+    if !w.folder.is_empty() { return Ok(modrinth_app::list()?.1.into_iter().find(|e| e.path == w.folder)) }
     let taken: HashSet<String> = util::subfolders(&paths::instances()).iter().filter_map(|id| util::load_json::<Instance>(&paths::instance(id).join("instance.json")).ok()).map(|i| i.path).collect();
     let mut new: Vec<Entry> = modrinth_app::list()?.1.into_iter().filter(|e| !w.before.contains(&e.id) && !taken.contains(&e.path)).collect();
     new.sort_by_key(|e| (!e.name.starts_with(&w.name), e.created));
@@ -375,7 +470,9 @@ pub fn resume() {
         // after a day nobody will confirm it any more, unless it is there after all
         if util::now() - w.since > 86_400_000 && !matches!(find(&w), Ok(Some(_))) { let _ = fs::remove_dir_all(paths::instance(&id)); continue }
         let id2 = id.clone();
-        task::start("create", w.name, Some(id), move |t| async move { settle(&t, &id2).await });
+        // one that is made here goes on where it was; once it is in the list only the end is left
+        let build_it = !w.folder.is_empty() && matches!(find(&w), Ok(None));
+        task::start("create", w.name, Some(id), move |t| async move { if build_it { build(&t, &id2).await } else { settle(&t, &id2).await } });
     }
 }
 
@@ -398,6 +495,7 @@ pub fn delete(id: &str) -> Result<bool> {
     let mut i = get(id)?;
     if i.waiting.is_some() || i.entry.is_none() {
         util::bin(&paths::instance(id))?;
+        if let Some(w) = i.waiting.filter(|w| !w.folder.is_empty() && matches!(find(w), Ok(None))) { let _ = fs::remove_dir_all(modrinth_app::profiles().join(&w.folder)); }
         task::changed("instances");
         return Ok(false);
     }
@@ -481,7 +579,7 @@ pub fn look() -> Result<()> {
         let Some(d) = i.game() else { continue };
         if let Some(pid) = pid_in(&g, &d) {
             let new = runs(|r| !r.contains_key(&i.id) && r.insert(i.id.clone(), Run { state: "running", pid: Some(pid), since: util::now() }).is_none());
-            if new { watch(i.id.clone(), d, util::now()) }
+            if new { watch(i.id.clone(), d, util::now(), false) }
         }
     }
     Ok(())
@@ -530,12 +628,16 @@ pub async fn play(t: &Task, id: &str, world: Option<String>, server: Option<Stri
     i.last_played = now;
     i.save()?;
     task::changed("instances");
-    watch(id.into(), g, now);
+    let first = modrinth_app::game_jar(&i.mc).is_none();
+    if first { task::emit("note", json!({"text": format!("The first start takes longer: Minecraft {} is downloaded.", i.mc)})) }
+    watch(id.into(), g, now, first);
     Ok(Value::Null)
 }
 
-/// Follows a game until it ends. The Modrinth App may download something first, so it has ten minutes to begin.
-fn watch(id: String, dir: PathBuf, asked: i64) {
+/// Follows a game until it ends. The Modrinth App may download something first, so it has ten minutes to begin, and more when
+/// all of Minecraft is missing.
+fn watch(id: String, dir: PathBuf, asked: i64, first: bool) {
+    let (slow, most) = if first { (300_000, 1_800_000) } else { (45_000, 600_000) };
     tauri::async_runtime::spawn(async move {
         let (mut seen, mut told, mut refused) = (None, false, false);
         loop {
@@ -562,7 +664,7 @@ fn watch(id: String, dir: PathBuf, asked: i64) {
                     if refused { task::emit("misfit", json!({"id": id, "mods": fix::blamed(&dir, asked, None)})) }
                 },
                 None if seen.is_some() || state == "running" => break,
-                None if util::now() - asked > 600_000 => {
+                None if util::now() - asked > most => {
                     runs(|r| r.remove(&id));
                     task::changed("instances");
                     // whatever it waits for can only be seen there
@@ -570,7 +672,7 @@ fn watch(id: String, dir: PathBuf, asked: i64) {
                     return;
                 }
                 // it may want something: a sign-in, or it says what went wrong
-                None if !told && util::now() - asked > 45_000 => { told = true; if crate::background::hidden() { task::emit("slow", json!({"id": id})) } }
+                None if !told && util::now() - asked > slow => { told = true; if crate::background::hidden() { task::emit("slow", json!({"id": id})) } }
                 None => {}
             }
         }

@@ -249,7 +249,7 @@ export async function create(o = {}) {
 		plan.faster = false
 		name.input.placeholder = i ? i.name : o.title
 		fill(body, h('div.bar', { style: { 'flex-wrap': 'nowrap' } }, pic, h('div.grow', name)), h('div.chips', h('span.chip', loaderName(plan.loader)), h('span.chip', plan.mc), i && h('span.chip', many(i.files?.length || 0, 'mod')), o.version && h('span.chip', o.version)),
-			o.file && h('p.dim', { style: { 'margin-top': '.8em' } }, 'Only open packs of people you trust: mods are programs. The Modrinth App will ask you once to confirm.'), h('label', 'Extras'), h('div.rows', clientBox, fromBox))
+			o.file && h('p.dim', { style: { 'margin-top': '.8em' } }, 'Only open packs of people you trust: mods are programs.'), h('label', 'Extras'), h('div.rows', clientBox, fromBox))
 		more()
 	}
 

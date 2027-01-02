@@ -1,7 +1,7 @@
 """A whole small Modrinth for tests: its service, the client's releases, and a stand-in for the Modrinth App."""
 import base64, gzip, hashlib, io, json, os, shutil, sqlite3, struct, subprocess, sys, threading, time, uuid, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, unquote
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives import serialization as S
 W = os.path.abspath(sys.argv[1]); PORT = int(sys.argv[2]); B = f'http://127.0.0.1:{PORT}'
@@ -46,6 +46,7 @@ def needy(slug, title, vers): # versions that say what they need: [(version, {id
         f = next(x for x in versions.values() if x['files'][0]['filename'] == fn)['files'][0]; f.update(size=len(d), hashes=dict(sha1=hashlib.sha1(d).hexdigest(), sha512=hashlib.sha512(d).hexdigest()))
 needy('engine', 'Engine', [('1.0', {}), ('1.1', {}), ('2.0', {})]); needy('shady', 'Shady', [('1.0', {'engine': '1.0.x'}), ('1.5', {'engine': '>=1.1 <2'}), ('2.0', {'engine': '>=3'})])
 needy('helper', 'Helper', [('1.0', {})]); needy('menu', 'Menu', [('1.0', {'helper': '>=1.0'})]); needy('hopeless', 'Hopeless', [('1.0', {'nowhere': '*'})])
+bz = zipfile.ZipFile(W + '/bad.mrpack', 'w'); bz.writestr('modrinth.index.json', json.dumps(dict(formatVersion=1, game='minecraft', versionId='1', name='Bad Pack', dependencies={'minecraft': '26.2'}, files=[dict(path=f'mods/{n}', hashes=dict(sha1='0', sha512=h), downloads=[f'{B}/files/{n}'], fileSize=len(files[n])) for n, h in (('sodium-1.0+26.2.jar', hashlib.sha512(files['sodium-1.0+26.2.jar']).hexdigest()), ('lithium-1.0+26.2.jar', 'ab' * 64))]))); bz.close()
 # ---- releases, signed
 key = Ed25519PrivateKey.generate(); spki = base64.b64encode(key.public_key().public_bytes(S.Encoding.DER, S.PublicFormat.SubjectPublicKeyInfo)).decode(); open(W + '/key', 'w').write(spki)
 rel = {}
@@ -93,6 +94,8 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path); q = {k: v[0] for k, v in parse_qs(u.query).items()}; p = u.path.split('/')[1:]
         if u.path in rel: return self.out(rel[u.path])
+        if u.path == '/minecraft/v0/manifest.json': return self.out(dict(versions=[dict(id=v, url=f'{B}/java/{j}') for v, j in (('26.2', 25), ('1.21.11', 21), ('1.8.9', 8))]))
+        if p[0] == 'java': return self.out(dict(javaVersion=dict(majorVersion=int(p[1]))))
         if p[0] == 'minecraft': return self.out(dict(id='0' * 31 + '1', name='Tester') if p[-1] == 'Tester' else {})
         if p[0] == 'session': return self.out(dict(id=p[-1], properties=[dict(name='textures', value=base64.b64encode(json.dumps(dict(textures=dict(SKIN=dict(url='http://textures.minecraft.net/texture/abc1', metadata=dict(model='slim')), CAPE=dict(url='http://textures.minecraft.net/texture/abc2')))).encode()).decode())]))
         if p[0] == 'texture': return self.out(open({'abc1': 'pics/myskin.png', 'abc2': 'pics/mycape.png'}[p[1]], 'rb').read())
@@ -131,7 +134,7 @@ while True:
     for l in lines:
         print('app got:', l, flush=True)
         if l.startswith('modrinth://launch/instance/'):
-            i = l.split('/')[-1].split('?')[0]; c = db(); path, = c.execute('SELECT path FROM instances WHERE id=?', (i,)).fetchone(); c.execute('UPDATE instances SET last_played=? WHERE id=?', (now(), i)); c.commit(); c.close(); g = f'{P}/{path}'
+            i = unquote(l.split('/')[-1].split('?')[0]); c = db(); path, = c.execute('SELECT path FROM instances WHERE id=?', (i,)).fetchone(); c.execute('UPDATE instances SET last_played=? WHERE id=?', (now(), i)); c.commit(); c.close(); g = f'{P}/{path}'
             def run(g=g):
                 time.sleep(1); w(g + '/logs/latest.log', '[12:00:00] [main/INFO]: Loading Minecraft 26.2 with Fabric Loader 0.18.4\n[12:00:01] [Render thread/INFO]: Setting user: Tester\n[12:00:01] [Render thread/WARN]: careful --accessToken, secret123, x\n')
                 if os.path.exists(g + '/refuse'): # the loader says no, in a window of its own

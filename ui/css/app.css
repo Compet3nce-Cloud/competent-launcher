@@ -33,6 +33,8 @@ svg.i.full { fill: currentColor; stroke: none }
 html[data-themed] :is(#side, #page, #bar) { text-shadow: 0 0 .3em rgb(0 0 0 / .7), 0 1px 1px rgb(0 0 0 / .55) }
 html[data-themed][data-light] :is(#side, #page, #bar) { text-shadow: 0 0 .3em rgb(255 255 255 / .8) }
 html[data-themed] :is(.btn.accent, .seg button.on) { text-shadow: none }
+/* lists have a card under every line: a soft edge on each letter there only makes scrolling slow */
+html[data-themed] #page :is(.item, .proj) { text-shadow: 0 1px rgb(0 0 0 / .55) } html[data-themed][data-light] #page :is(.item, .proj) { text-shadow: none }
 
 /* ---------- parts of the look: colour, picture, outline ---------- */
 .p-panel, .p-side, .p-card, .p-field, .p-selected { position: relative; isolation: isolate }
@@ -74,7 +76,9 @@ html[data-blur] .p-panel, html[data-blur] .dialog { backdrop-filter: blur(calc(v
 #windowbuttons button:last-child:hover { background: #C42B1C; color: #fff }
 #windowbuttons svg { width: .8em; height: .8em; stroke-width: 2.4 }
 #main { container: page / inline-size }
-#page { flex: 1; min-height: 0; overflow: hidden auto; padding: 1em 1.3em 1.3em; outline: 0; scrollbar-gutter: stable }
+#page { flex: 1; min-height: 0; overflow: hidden auto; padding: 1em 1.3em 1.3em; outline: 0; scrollbar-gutter: stable; will-change: transform }
+/* while it scrolls nothing lights up, grows or says what it is for under the mouse: each of those would draw the page again */
+#shield { position: absolute; top: 0; left: 0; right: 0; z-index: 30 }
 
 ::-webkit-scrollbar { width: var(--o-scrollbar, 10px); height: var(--o-scrollbar, 10px) }
 ::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: calc(var(--o-scrollbar, 10px) / 2); border: calc(var(--o-scrollbar, 10px) * .3) solid transparent; background-clip: padding-box }
@@ -129,6 +133,8 @@ html[data-switches=checkbox] .sw i::after { content: ""; position: absolute; lef
 .slider .v { width: 3.6em; text-align: right; color: var(--dim) }
 
 .seg, #nav, .gearlist { position: relative; isolation: isolate }
+/* (nothing behind them but what is chosen) */
+.seg { background: none; box-shadow: none } html .seg.p-field::before { content: none }
 .seg { display: inline-flex; padding: 3px; gap: 2px; max-width: 100%; flex-wrap: wrap }
 .seg button { padding: .32em .85em; min-height: 1.95em; border-radius: max(0px, var(--r-button) - 1px); color: var(--dim); display: flex; gap: .45em; align-items: center; white-space: nowrap }
 .seg button:hover:not(:disabled, .on) { color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent) } .seg button.on { color: var(--on-accent) } .seg:not(.glides) button.on { background: var(--accent-fill) } .seg button:disabled { opacity: .35 } .seg > .gl { background: var(--accent-fill); border-radius: max(0px, var(--r-button) - 1px) }
@@ -178,7 +184,8 @@ h2 { color: var(--o-headcolor, inherit); font-size: calc(1.05em * var(--o-headsi
 .inst.run { box-shadow: inset 0 0 0 1.5px var(--on) }
 .hero { display: flex; gap: 1.2em; align-items: center; margin-bottom: 1em; padding: 1em } .hero .pic { width: 5.2em; height: 5.2em } .hero .name { font-size: 1.5em } .chips { display: flex; gap: .35em; flex-wrap: wrap; align-items: center }
 
-/* lists of mods and projects */
+/* lists of mods and projects (pictures are not cut by their box here, that costs more) */
+:is(.item, .proj) .pic.drawn { overflow: visible; background: none } :is(.item, .proj) .pic img { border-radius: inherit }
 .item { display: flex; gap: .8em; padding: .5em .8em; align-items: center; min-width: 0; content-visibility: auto; contain-intrinsic-size: auto 3.4em } .item:hover { background: var(--hover) } .item .pic { width: 2.5em; height: 2.5em } .item .txt { flex: 1; min-width: 0 } .item.off :is(.pic, .txt) { opacity: .45 }
 .proj { display: flex; gap: .9em; padding: .75em; min-width: 0; contain: layout style; text-align: left; width: 100%; align-items: flex-start } .proj:hover { background: var(--hover) } .proj .pic { width: 4.2em; height: 4.2em } .proj .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .2em } .proj .chips { margin-top: .15em }
 .body { line-height: 1.5; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text } .body > * { margin-bottom: .7em } .body :is(ul, ol) { padding-left: 1.4em } .body img { max-width: 100%; display: inline-block; border-radius: 6px } .body :is(code, pre) { font-family: Consolas, monospace; background: var(--field); border-radius: 4px; padding: .1em .35em; font-size: .9em } .body pre { padding: .6em .8em; overflow: auto } .body h3 { font-weight: 400; font-size: 1.15em; color: var(--text) } .body { color: var(--dim) } .body blockquote { border-left: 3px solid var(--line); padding-left: .8em }

@@ -30,7 +30,7 @@ export async function page(ctx, id, tab, more) {
 	// the tabs stay where they are while going from one to the other
 	if (shell?.id !== id || shell.of !== list.length) { const box = h('div'), seg = segments(list.map(t => t[0] === 'resourcepack' ? [t[0], h('span', h('span.long', 'Resource '), h('span.tail', 'packs')), t[2]] : t), tab, t => swap('instance', id, t), { label: 'Parts of the instance' }); seg.classList.add('parts2'); shell = { id, of: list.length, seg, box, root: h('div', h('div.bar', seg), box) } }
 	shell.seg.set(tab)
-	if (i.waiting) return h('div', empty('clock', 'The Modrinth App is setting it up. If it shows a question, confirm it there.', h('div.bar', btn({ text: 'Delete', icon: 'trash', kind: 'danger' }, () => remove(i)), btn({ text: 'Open the Modrinth App', icon: 'link', kind: 'accent' }, () => call('modrinth_show')))))
+	if (i.waiting) return h('div', empty('clock', 'It is being set up. If the Modrinth App shows a question, confirm it there.', h('div.bar', btn({ text: 'Delete', icon: 'trash', kind: 'danger' }, () => remove(i)), btn({ text: 'Open the Modrinth App', icon: 'link', kind: 'accent' }, () => call('modrinth_show')))))
 	if (i.missing) return h('div', empty('warn', 'The folder of this instance is not there any more. Delete it in the Modrinth App, too.', btn({ text: 'Delete', icon: 'trash', kind: 'danger' }, () => remove(i))))
 	const make = { client, logs, servers, settings, worlds }[tab] || (() => content(ctx, () => i, tab, more, body))
 	Promise.resolve(make(ctx, () => i, body, more)).catch(e => { fill(body, empty('warn', String(e?.message || e))) })

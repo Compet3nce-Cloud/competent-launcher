@@ -189,7 +189,7 @@ export const rows = (...l) => h('div.rows', ...l)
 export const title = (text, ic, ...right) => h('h2', ic && icon(ic), text, ...right)
 export const empty = (ic, text, ...more) => h('div.empty', icon(ic), h('p', text), ...more)
 export const wait = text => h('div.empty', h('div.spin'), text && h('p', text))
-export const picture = (path, time, ic = 'box', pix) => h('div.pic', path ? h('img', { src: /^(https:|data:)/.test(path) ? path : src(path, time), loading: 'lazy', class: pix ? 'pix' : '', onerror: e => e.target.replaceWith(icon(ic)) }) : icon(ic))
+export const picture = (path, time, ic = 'box', pix) => h('div.pic', { class: path ? 'drawn' : '' }, path ? h('img', { src: /^(https:|data:)/.test(path) ? path : src(path, time), loading: 'lazy', decoding: 'async', class: pix ? 'pix' : '', onerror: e => { e.target.parentNode?.classList.remove('drawn'); e.target.replaceWith(icon(ic)) } }) : icon(ic))
 
 // ---------- above the page ----------
 
