@@ -40,6 +40,8 @@ mod system {
     use windows::{Media::Control::{GlobalSystemMediaTransportControlsSession as Session, GlobalSystemMediaTransportControlsSessionManager as Manager, GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status}, Storage::Streams::{DataReader, IRandomAccessStreamReference}};
 
     static MANAGER: Mutex<Option<Manager>> = Mutex::new(None);
+    /// The last picture as Spotify gave it, and what was made of it.
+    static LAST: Mutex<Option<(Vec<u8>, (String, String))>> = Mutex::new(None);
     fn session() -> Result<Option<Session>> {
         let mut m = MANAGER.lock().unwrap_or_else(|e| e.into_inner());
         if m.is_none() { *m = Some(Manager::RequestAsync()?.join()?) }
@@ -56,7 +58,12 @@ mod system {
         let n = d.LoadAsync(n)?.join()?;
         let mut b = vec![0; n as usize];
         d.ReadBytes(&mut b)?;
-        cover(&b)
+        // it is asked for a few times after a new song, mostly it is the same one: only a new one is worked on
+        let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((bytes, done)) = last.as_ref() { if *bytes == b { return Ok(done.clone()) } }
+        let done = cover(&b)?;
+        *last = Some((b, done.clone()));
+        Ok(done)
     }
 
     pub fn now(with_cover: bool) -> Result<Value> {

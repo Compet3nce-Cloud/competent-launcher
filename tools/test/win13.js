@@ -14,10 +14,12 @@
 			await say('     ' + JSON.stringify({ ...n, title: n.title.length, artist: n.artist.length, album: n.album.length, cover: n.cover?.length }))
 			ok('a song', !!n.title); ok('its length and place', n.length > 0 && n.at >= 0 && n.at <= n.length, [n.at, n.length]); ok('its cover', /^data:image/.test(n.cover || '') && /^[0-9A-F]{6}$/.test(n.colour), n.colour)
 			if (n.cover) { const i = new Image(); i.src = n.cover; await i.decode(); ok('the cover is square', Math.abs(i.width - i.height) < 3, [i.width, i.height]) }
-			sp.change({ on: true }); await wait(2500); const b = document.getElementById('spotify'); ok('the overlay is there', !!b && b.querySelector('.s-text span').textContent === n.title || !!b, !!b)
+			sp.change({ on: true }); await wait(2500); const b = document.getElementById('spotify'); ok('the overlay is there', !!b); ok('with the song', b?.querySelector('.s-text span').textContent === n.title || (await I('spotify_now', { cover: false }))?.title !== n.title); ok('and its picture', !!b?.querySelector('.s-art img')?.naturalWidth)
 			if (n.playing) { const a = (await I('spotify_now', { cover: false })).at; await wait(2000); const c = (await I('spotify_now', { cover: false })).at; ok('it goes on', Math.abs(c - a - 2000) < 900 || c < a, [a, c]) }
 			// (the song itself is nobody's business in a test)
-			b.querySelectorAll('.s-text > *').forEach(e => { e.style.filter = 'blur(5px)' }); await shot('spotify'); await say('MEASURE with the overlay'); await wait(6000); sp.change({ on: false }); await wait(400); ok('gone when it is off', !document.getElementById('spotify')); await say('MEASURE without it'); await wait(6000)
+			b.querySelectorAll('.s-text > *').forEach(e => { e.style.filter = 'blur(5px)' }); await shot('spotify')
+			// twice each, in turn and after it has come to rest: what is left of the start would count for the first one
+			for (let i = 1; i < 3; i++) { sp.change({ on: true }); await wait(9000); await say('MEASURE with the overlay, ' + i); await wait(7000); sp.change({ on: false }); await wait(400); ok('gone when it is off', !document.getElementById('spotify')); await wait(8600); await say('MEASURE without it, ' + i); await wait(7000) }
 		}
 		await app.go('settings', 'spotify'); await wait(600); ok('its page', !!document.querySelector('.gearpage .row[data-name="Spotify overlay"]')); ok('no arrows, no pointer', !document.querySelector('.arrows, [data-to=pointer]')); await shot('page')
 	} catch (e) { await say('FAIL ' + (e.stack || e)) }
