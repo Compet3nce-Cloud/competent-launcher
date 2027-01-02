@@ -2,6 +2,14 @@
 
 A big update raises the second number, a small one the third.
 
+## 1.18.13 - 2027-01-02
+- Every kind of button reacts: it comes closer under the mouse, sinks when it is pressed and springs back when it is let go, with a soft light from where you clicked. Also cards, tiles, switches, sliders, symbols, colours, menus and the buttons of the window.
+- Buttons react to each other: those beside the one under the mouse make room, and in the navigation, tabs, menus and the settings list a light glides from one to the next.
+- The same with the keyboard: Tab, Enter and Space.
+- New setting: Customization > Motion and sounds > Buttons react (Lively, Normal, Off, Subtle). Speed and Strength count for it too.
+- Effects picked for When clicked now work on every kind of button, not only on some.
+- A click at the very edge of a button always counts.
+
 ## 1.17.13 - 2027-01-02
 - Spotify overlay: the song that plays in the Spotify app, with its cover, previous, pause, next and a progress bar. It is off at first: turn it on in Settings > General > Spotify overlay. No sign-in is needed.
 - The overlay has three designs (Card, Compact, Mini), six places or wherever you drag it, its size, opacity and the colour of the cover. In its six places it never covers a button: the page makes room for it.

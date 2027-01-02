@@ -19,6 +19,7 @@ export const CHOICES = {
 	'own.pageMotion': ['rise', names('Drop', 'Fade', 'None', 'Rise', 'Slide', 'Turn', 'Zoom')],
 	'own.pageWidth': ['full', names('Full', 'Medium', 'Narrow')],
 	'own.pattern': ['none', names(['checks', 'Checks'], 'Diagonal', 'Dots', 'Glow', 'Grid', 'Lines', 'None')],
+	'own.react': ['normal', names('Lively', 'Normal', 'Off', 'Subtle')],
 	'own.sliderKnob': ['round', names('Bar', 'Diamond', 'None', 'Round', 'Square')],
 	'own.sliderLook': ['line', names('Blocks', 'Dots', 'Filled', 'Line', 'Thick', 'Wedge')],
 	'own.textShadow': ['none', names('Glow', ['hard', 'Minecraft'], 'None', 'Soft')],

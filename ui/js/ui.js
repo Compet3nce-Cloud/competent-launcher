@@ -1,6 +1,7 @@
 // Small building blocks: elements, icons, switches, sliders, menus, dialogs.
 import * as sound from './sound.js'
 import * as motion from './motion.js'
+import './react.js'
 
 const T = window.__TAURI__
 export const call = (cmd, args) => T.core.invoke(cmd, args)
@@ -327,7 +328,7 @@ addEventListener('scroll', noHint, true)
 
 addEventListener('click', e => { const b = e.target.closest?.('button'); if (b && !b.disabled && !b.classList.contains('sw')) sound.play('click') }, true)
 addEventListener('pointerover', e => { const b = e.target.closest?.('button'); if (b && !b.disabled && !b.contains(e.relatedTarget)) sound.play('hover') })
-addEventListener('pointerdown', e => { const b = e.target.closest?.('.mv'); if (b && !b.disabled && !e.button) motion.press(b, e) })
+// (how they move: react.js)
 
 // ---------- words ----------
 

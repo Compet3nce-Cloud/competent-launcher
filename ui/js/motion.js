@@ -18,18 +18,19 @@ addEventListener('pointerover', e => { const b = e.target.closest?.('.mv'); if (
 /** Frames of f(0..1), for curves that CSS does not know. */
 const frames = (n, f) => Array.from({ length: n + 1 }, (x, i) => f(i / n))
 
-export function press(b, e) {
-	const how = el.dataset.press, s = strength(), t = time()
+/** What is picked for a click, or how; x, y: where the mouse is, light: how bright a ripple is. */
+export function press(b, X, Y, how = el.dataset.press, light = 0) {
+	const s = strength(), t = time()
 	if (!how || how === 'none' || still()) return
 	const k = grow(b) * s
-	if (how === 'bounce') return b.animate(frames(28, t => ({ transform: `scale(${1 - 1.6 * k * Math.cos(3 * Math.PI * t) * (1 - t) ** 2})` })), { duration: 420 * t })
+	if (how === 'bounce') return b.animate(frames(28, t => ({ transform: `scale(${1 - 1.6 * k * Math.cos(3 * Math.PI * t) * (1 - t) ** 2})` })), { duration: 420 * t, composite: 'add' })
 	if (how === 'push') {
 		const small = `scale(${1 - 1.4 * k})`, at = performance.now()
-		b.animate([{ transform: 'none' }, { transform: small }], { duration: 60 * t, fill: 'forwards', easing: 'ease-out', id: 'push' })
+		b.animate([{ transform: 'none' }, { transform: small }], { duration: 60 * t, fill: 'forwards', easing: 'ease-out', id: 'push', composite: 'add' })
 		const up = () => {
 			removeEventListener('pointerup', up, true)
 			removeEventListener('pointercancel', up, true)
-			setTimeout(() => { for (const a of b.getAnimations()) if (a.id === 'push') a.cancel(); b.animate([{ transform: small }, { transform: 'none' }], { duration: 140 * t, easing: 'ease-out' }) }, Math.max(0, 90 * t - (performance.now() - at)))
+			setTimeout(() => { for (const a of b.getAnimations()) if (a.id === 'push') a.cancel(); b.animate([{ transform: small }, { transform: 'none' }], { duration: 140 * t, easing: 'ease-out', composite: 'add' }) }, Math.max(0, 90 * t - (performance.now() - at)))
 		}
 		addEventListener('pointerup', up, true)
 		addEventListener('pointercancel', up, true)
@@ -37,7 +38,7 @@ export function press(b, e) {
 	}
 	// drawn above it, so that it still shows when the page changes
 	const r = b.getBoundingClientRect(), f = document.createElement('div'), look = getComputedStyle(b.querySelector(':scope > .face') || b)
-	const x = e.clientX - r.left, y = e.clientY - r.top, put = css => { const i = document.createElement('i'); i.style.cssText = css; f.append(i); return i }
+	const x = X - r.left, y = Y - r.top, put = css => { const i = document.createElement('i'); i.style.cssText = css; f.append(i); return i }
 	f.className = 'fx ' + how
 	f.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border-radius:${look.borderRadius};clip-path:${['flash', 'ripple'].includes(how) ? look.clipPath : 'none'}`
 	document.body.append(f)
@@ -45,8 +46,8 @@ export function press(b, e) {
 	if (how === 'flash') last = f.animate([{ background: `rgb(255 255 255 / ${Math.min(1, .565 * s)})` }, { background: 'rgb(255 255 255 / 0)' }], { duration: 260 * t })
 	if (how === 'ripple') {
 		const R = Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y))
-		const i = put(`left:${x - R * 1.25}px;top:${y - R * 1.25}px;width:${R * 2.5}px;height:${R * 2.5}px`)
-		last = i.animate(frames(16, t => ({ transform: `scale(${Math.max(8 / R / 1.25, 1 - (1 - t) ** 2)})`, opacity: Math.min(1, .47 * s) * (1 - t) })), { duration: 480 * t })
+		const i = put(`left:${x - R * 1.25}px;top:${y - R * 1.25}px;width:${R * 2.5}px;height:${R * 2.5}px${light ? ';background:' + getComputedStyle(b).color : ''}`)
+		last = i.animate(frames(16, t => ({ transform: `scale(${Math.max(8 / R / 1.25, 1 - (1 - t) ** 2)})`, opacity: Math.min(1, (light || .47) * s) * (1 - t) })), { duration: 480 * t })
 	}
 	if (how === 'sparks') for (let n = 0; n < 12; n++) {
 		const i = put(`left:${x - 2}px;top:${y - 2}px;background:${n % 3 ? 'var(--accent)' : '#fff'}`), a = n * 2.399, d = (9 + n * 7 % 11) * 2 * s

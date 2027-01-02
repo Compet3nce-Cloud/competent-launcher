@@ -52,13 +52,23 @@ html[data-idle=running] .mv:not(:hover) > .face::after { animation-duration: cal
 html[data-idle=breathe] .btn.mv:not(.bare)::before { content: ""; position: absolute; inset: 0; z-index: -2; border-radius: inherit; box-shadow: 0 0 calc(7px * var(--s)) 1px var(--accent); animation: breathe calc(1.309s * var(--t)) cubic-bezier(.37, 0, .63, 1) infinite alternate; pointer-events: none } @keyframes breathe { from { opacity: .1 } to { opacity: .8 } }
 html[data-idle=float] .btn.mv { animation: float calc(1.571s * var(--t)) cubic-bezier(.37, 0, .63, 1) infinite alternate } html[data-idle=float] .btn.mv:nth-child(2n) { animation-delay: calc(-.5s * var(--t)) } html[data-idle=float] .btn.mv:nth-child(3n) { animation-delay: calc(-1.1s * var(--t)) } @keyframes float { from { translate: 0 calc(-2.2px * var(--s)) } to { translate: 0 calc(2.2px * var(--s)) } }
 
+/* ---------- every kind of button (js/react.js) ---------- */
+/* its springs are not smoothed a second time */
+html :is(.mv, .dot).rx { transition-property: background-color, color, box-shadow, outline-color }
+#nav, .seg, .gearlist, .menu > div, #spotify .s-keys { position: relative; isolation: isolate }
+.hv { position: absolute; z-index: -1; pointer-events: none; opacity: 0; background: color-mix(in srgb, var(--hover-1) 80%, transparent); transition: left calc(.22s * var(--t)) var(--follow), top calc(.22s * var(--t)) var(--follow), width calc(.22s * var(--t)) var(--follow), height calc(.22s * var(--t)) var(--follow), opacity calc(.14s * var(--t)) } .hv.on { opacity: 1 }
+html:is([data-still], [data-xreact=off]) .hv { display: none }
+html:not([data-still], [data-xreact=off]) .hovers:is(#nav, .seg, .gearlist, .menu > div, .s-keys) > button:hover:not(:disabled, .on) { background: none }
+html:not([data-still], [data-xreact=off]):not([data-switches=checkbox]) .sw i { outline: 0 solid rgb(255 255 255 / .38) } html:not([data-still], [data-xreact=off]):not([data-switches=checkbox]) .sw:hover:not(:disabled) i { outline-width: .1em } html:not([data-still], [data-xreact=off]):not([data-switches=checkbox]) .sw:active:not(:disabled) i { outline-width: .24em }
+html:not([data-still], [data-xreact=off]) .slider .track i { outline: 0 solid color-mix(in srgb, var(--o-slidercolor, var(--accent)) 38%, transparent); transition: scale calc(.15s * var(--t)) var(--smooth), outline-width calc(.15s * var(--t)) var(--smooth) } html:not([data-still], [data-xreact=off]) .slider .track:hover i { outline-width: .16em } html:not([data-still], [data-xreact=off]) .slider .track:active i { outline-width: .36em }
+
 /* ---------- pressed ---------- */
 .fx { position: fixed; pointer-events: none; z-index: 95 } .fx i { position: absolute }
 .fx.ripple, .fx.flash { overflow: hidden } .fx.ripple i { border-radius: 50%; background: #fff; opacity: 0 } .fx.sparks i { width: 4px; height: 4px }
 .fx.wave { outline: 3px solid var(--accent); outline-offset: 0 } .fx.ring { border-radius: 50%; border: 2px solid #fff }
 
 /* ---------- switches ---------- */
-.sw, .sw i { transition: background-color calc(var(--swt, .18s) * var(--t)) var(--swe, var(--smooth)), transform calc(var(--swt, .18s) * var(--t)) var(--swe, var(--smooth)) }
+.sw, .sw i { transition: background-color calc(var(--swt, .18s) * var(--t)) var(--swe, var(--smooth)), transform calc(var(--swt, .18s) * var(--t)) var(--swe, var(--smooth)), outline-width calc(.12s * var(--t)) var(--smooth) }
 html[data-flip=none] .sw, html[data-flip=none] .sw i { transition: none }
 html[data-flip=bounce] { --swt: .48s; --swe: linear(0, 0.007, 0.03, 0.066, 0.118, 0.185, 0.266, 0.362, 0.473, 0.598, 0.739, 0.894, 0.97, 0.897, 0.838, 0.794, 0.766, 0.752, 0.752, 0.768, 0.798, 0.843, 0.903, 0.977, 0.973, 0.948, 0.938, 0.942, 0.962, 0.996, 0.987, 0.986, 1) }
 html[data-flip=spring] { --swt: .56s; --swe: linear(0, 0.226, 0.512, 0.794, 1, 1, 1, 1, 1, 1, 1, 1, 0.979, 0.942, 0.925, 0.925, 0.938, 0.956, 0.977, 0.995, 1, 1, 1, 1, 1, 1, 1, 1, 0.997, 0.995, 0.995, 0.995, 1) }
