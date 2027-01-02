@@ -40,7 +40,7 @@ export function go(...to) {
 }
 /** The same place, but another tab: back does not go through every one. */
 export function swap(...to) { history[at] = to; open(to, true) }
-export function back(d = -1) { if (history[at + d]) { at += d; open(history[at]) } }
+export function back(d = -1) { if (history[at + d]) { closeMenu(); at += d; open(history[at]) } }
 export const reload = () => open(here, true)
 
 async function open(to, quiet) {
@@ -97,8 +97,12 @@ async function place(to) {
 
 const crumb = h('div.crumb'), title = h('h1'), tabsBox = h('div.tabs'), leadBox = h('div.lead'), factsBox = h('div.facts2', { 'data-tauri-drag-region': '' }), actionsBox = h('div.side')
 bar.append(leadBox, h('div.named', { style: { 'min-width': 0 }, 'data-tauri-drag-region': '' }, crumb, title), h('div.mid', { 'data-tauri-drag-region': '' }, tabsBox, factsBox), actionsBox)
-// the buttons at the side of a mouse do nothing here: without this the browser would go back with them
-for (const w of ['mousedown', 'mouseup']) addEventListener(w, e => { if (e.button > 2) e.preventDefault() })
+// the buttons at the side of a mouse go back and forward, as in a browser; the web view itself must not do anything with them
+for (const w of ['mousedown', 'mouseup']) addEventListener(w, e => {
+	if (e.button < 3) return
+	e.preventDefault()
+	if (w === 'mouseup' && e.button < 5 && !document.querySelector('.veil:not(.ghost)')) back(e.button === 3 ? -1 : 1)
+})
 
 // ---------- navigation ----------
 
@@ -201,7 +205,7 @@ export function palette(start = '') {
 		fill(hits, list.map((x, i) => h('button', { type: 'button', class: i === cur ? 'cur' : '', onclick: () => { close(); x.do() }, onpointermove: () => { if (cur !== i) { hits.children[cur]?.classList.remove('cur'); hits.children[cur = i].classList.add('cur') } } }, x.pic?.icon ? h('img', { src: src(x.pic.icon, x.pic.iconTime) }) : icon(x.icon || 'box'), h('span.ell', x.text), h('small', x.small))))
 	}
 	veil.append(h('div.find-box', f, hits))
-	veil.addEventListener('pointerdown', e => { if (e.target === veil) close() })
+	veil.addEventListener('pointerdown', e => { if (e.target === veil && e.button < 3) close() })
 	veil.addEventListener('keydown', e => {
 		const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]
 		if (d && list.length) { e.preventDefault(); hits.children[cur].classList.remove('cur'); cur = (cur + d + list.length) % list.length; hits.children[cur].classList.add('cur'); hits.children[cur].scrollIntoView({ block: 'nearest' }) }

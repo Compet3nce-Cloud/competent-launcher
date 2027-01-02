@@ -269,7 +269,7 @@ export function dialog(o) {
 		h('header', o.icon && icon(o.icon), o.title, h('span.x', btn({ icon: 'x', kind: 'bare small', hint: 'Close' }, close))),
 		h('div.in', o.body), buttons.length ? h('footer', o.left && h('div.grow', o.left), ...buttons) : null)
 	veil.append(box)
-	veil.addEventListener('pointerdown', ev => { if (ev.target === veil && !o.stay) close() })
+	veil.addEventListener('pointerdown', ev => { if (ev.target === veil && ev.button < 3 && !o.stay) close() })
 	layers().append(veil)
 	addEventListener('keydown', key)
 	;(box.querySelector('.in input, .in textarea') || box.querySelector('footer .btn.accent') || box.querySelector('button')).focus()

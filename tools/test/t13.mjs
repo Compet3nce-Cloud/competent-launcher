@@ -1,4 +1,4 @@
-// the Spotify overlay (js/spotify.js): its places in some layouts, its buttons, dragging, when it shows; and that the buttons of the mouse are gone
+// the Spotify overlay (js/spotify.js): its places in some layouts, its buttons, dragging, when it shows; and that there are no arrows in the bar
 export default async({go,shot,wait,page,click,bad})=>{
 const ch=c=>page.evaluate(async c=>{(await import('/js/spotify.js')).change(c)},c);
 await page.evaluate(()=>{MOCK.song={title:'Starlight and a very long name of a song',artist:'Muse',album:'Black Holes',playing:true,at:63000,length:240000,prev:true,next:true,seek:true}});
@@ -19,5 +19,5 @@ await ch({place:'top_right'});await wait(300);ok('place takes over',!await mine(
 await ch({paused:false});await wait(1300);ok('hidden while paused',!await page.$('#spotify')&&!await page.evaluate(()=>document.body.dataset.spot));await ch({paused:true});
 await page.evaluate(()=>{MOCK.song=null});await wait(1300);ok('hidden when closed',!await page.$('#spotify'));await ch({closed:true});await wait(200);ok('shown when wanted',!!await page.$('#spotify.shut'));await shot('q_shut');
 await ch({on:false});await wait(200);const n=(await calls('spotify_now')).length;await wait(3300);ok('off asks nothing',!await page.$('#spotify')&&(await calls('spotify_now')).length===n);
-await go('instances','all');await go('instances');await page.mouse.click(600,300,{button:'back'});await wait(300);ok('side button does nothing',await page.$eval('.scene',()=>true).catch(()=>false));ok('no arrows',!await page.$('.arrows'));
+ok('no arrows',!await page.$('.arrows'));
 }

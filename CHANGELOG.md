@@ -7,6 +7,7 @@ A big update raises the second number, a small one the third.
 - The launcher finds out which version it is and which listed one it is closest to. That one lends its libraries, sounds and Java, and you can pick another.
 - It shows which mod loaders go with the jar: Vanilla always, Fabric for the versions it knows, and why the others can't.
 - A jar that isn't a version, such as a mod, a server or an installer, is refused with the reason.
+- The buttons at the side of the mouse go back and forward through the pages, like in a browser.
 
 ## 1.19.13 - 2027-01-02
 - Looks starts with a small launcher to click on: click a button, a card, the text or the navigation in it, and its settings open.

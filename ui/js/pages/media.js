@@ -46,7 +46,7 @@ export async function page(ctx, kind, only = '') {
 		const img = h('img', { style: { 'max-width': '92vw', 'max-height': '82vh', 'border-radius': '8px' } }), text = h('span.dim')
 		const veil = h('div.veil', { tabindex: -1 }, h('div', { style: { display: 'grid', gap: '.7em', 'justify-items': 'center' } }, img, h('div.bar', { style: { margin: 0 } }, btn({ icon: 'back', hint: 'The one before' }, () => step(-1)), text, btn({ icon: 'dots', hint: 'More' }, e => more(e.currentTarget, shown()[n])), btn({ icon: 'forward', hint: 'The next one' }, () => step(1)))))
 		const step = d => { const l = shown(); if (!l.length) return veil.remove(); n = (n + d + l.length) % l.length; img.src = src(l[n].path, l[n].time); text.textContent = `${l[n].file}, ${l[n].instance}` }
-		veil.addEventListener('pointerdown', e => { if (e.target === veil) veil.remove() })
+		veil.addEventListener('pointerdown', e => { if (e.target === veil && e.button < 3) veil.remove() })
 		veil.addEventListener('keydown', e => { if (e.key === 'Escape') veil.remove(); if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1) })
 		document.getElementById('layers').append(veil)
 		step(0)
